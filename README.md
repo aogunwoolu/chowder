@@ -86,6 +86,7 @@ Debug builds read a few environment variables for checking the UI without touchi
 
 - If Chowder crashes instead of quitting, the lid action stays on *Do nothing* until it starts again. Windows' normal idle sleep timer still applies.
 - Some laptops report the lid state late or not at all. Chowder shows "Checking" in that case and won't sleep the machine on its own.
+- Chowder keeps the laptop awake by setting the lid action to *Do nothing*. On some Modern Standby (S0) laptops, Windows ignores that setting and goes into standby when the lid closes anyway. The System event log then shows a Modern Standby entry with the reason "Lid". Chowder can't override this. **Keep awake** holds a system-required request, which doesn't stop lid-triggered Modern Standby, and on battery Windows limits such requests to about five minutes. If this happens to you, check `powercfg /a` and the System log, and use an S3 sleep option in the BIOS if your laptop has one.
 
 ## Licence
 
