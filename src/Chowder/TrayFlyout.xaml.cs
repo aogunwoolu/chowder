@@ -68,9 +68,29 @@ public partial class TrayFlyout : Window
         Caption.Text = shortText.Length > 0 ? char.ToUpper(shortText[0]) + shortText[1..] : shortText;
         if (EnabledSwitch.IsChecked != s.Enabled) EnabledSwitch.IsChecked = s.Enabled;
         Laptop.SetLidOpen(w.Lid != LidState.Closed);
+
+        KeepAwakeLabel.Text = w.KeepAwakeActive ? "Stop keeping awake" : "Keep awake for 1 hour";
+        KeepAwakeNote.Text = w.KeepAwakeActive ? Status.KeepAwakeText(w) : "";
+
+        if (_app.Update is { } u)
+        {
+            UpdateLabel.Text = $"Get version {u.Version}";
+            UpdateRow.Visibility = Visibility.Visible;
+        }
     }
 
     private void EnabledSwitch_Click(object sender, RoutedEventArgs e) => _app.SetEnabled(EnabledSwitch.IsChecked == true);
+
+    private void KeepAwake_Click(object sender, RoutedEventArgs e)
+    {
+        if (_app.Watcher.KeepAwakeActive) _app.Watcher.StopKeepAwake();
+        else _app.Watcher.StartKeepAwake(TimeSpan.FromHours(1));
+    }
+
+    private void Update_Click(object sender, RoutedEventArgs e)
+    {
+        if (_app.Update is { } u) { Close(); _app.OpenUrl(u.Url); }
+    }
 
     private void Open_Click(object sender, RoutedEventArgs e)
     {

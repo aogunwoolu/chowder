@@ -15,6 +15,9 @@ Windows can only do half of this on its own. Its "When I close the lid" setting 
 - Keeps the laptop awake with the lid closed while at least one external display is active.
 - Sleeps it once the lid is closed and no external display is left, after a short delay (5 s to 1 min, default 10 s). The delay gives you time to close the lid and then plug in the dock.
 - Optionally does the same on battery. With **Allow on battery** off, closing the lid on battery sleeps the laptop as usual.
+- **Battery guard:** with the lid closed on battery, it warns you 10 points above the level you pick and then sleeps the laptop at that level (default 10%), instead of letting it run flat. Handy with docks that don't charge the laptop.
+- **Keep awake:** stay on for 30 minutes, 1 hour, 2 hours or until you stop it, even with the lid closed and nothing connected. Useful for downloads and calls. The battery guard still applies.
+- **Wake from sleep:** lists the keyboards and mice that can wake the laptop and lets you switch each one on or off, so a key press on your dock's keyboard wakes it like a Mac in clamshell mode. Windows asks for administrator permission for each change.
 - Shows a 3D laptop that opens and closes with your real lid. Drag to turn it, scroll to zoom, double-click to reset, right-click to switch clamshell mode on or off.
 - Lives in the tray. The shell icon is solid when clamshell mode is on and dimmed when it's paused. Clicking it opens a small menu in the same style: a mini laptop, the current state, the on/off switch, and Open and Quit. Double-click opens the full window.
 - Keeps a short history of what happened and a full log at `%APPDATA%\Chowder\chowder.log`.
@@ -34,6 +37,17 @@ Measured on a 2019 ultrabook (i7-1065G7):
 
 Closing the window releases it entirely; Chowder keeps running in the tray.
 
+## Install
+
+Download the latest build from [Releases](https://github.com/aogunwoolu/chowder/releases):
+
+- `Chowder-x.y.z.exe` is small and needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
+- `Chowder-x.y.z-standalone.zip` is larger and runs without installing anything else.
+
+Put the exe wherever you like and run it. Turn on **Start with Windows** to have it start at login.
+
+Chowder checks GitHub for a newer release at most once a day and shows a note in the window and tray menu if there is one. That request is the only network traffic it makes, and you can turn it off with **Check for updates**.
+
 ## How it works
 
 - **Lid:** registers for `GUID_LIDSWITCH_STATE_CHANGE` power notifications on a hidden window.
@@ -41,6 +55,17 @@ Closing the window releases it entirely; Chowder keeps running in the tray.
 - **Sleep:** calls `SetSuspendState` when the lid has been closed with no external display for the chosen delay.
 - **Lid action:** writes the "Lid close action" power setting with `powercfg` (no admin rights needed).
 - **Startup:** adds itself to `HKCU\...\Run` when **Start with Windows** is on.
+- **Keep awake:** `SetThreadExecutionState(ES_SYSTEM_REQUIRED)` while the timer runs.
+- **Wake devices:** `powercfg /devicequery` to list them, `powercfg /deviceenablewake` and `/devicedisablewake` (elevated) to change them.
+
+## Releasing
+
+Push a version tag and GitHub Actions builds both exes and publishes the release:
+
+```powershell
+git tag v0.2.0
+git push origin v0.2.0
+```
 
 Settings are stored in `%APPDATA%\Chowder\settings.json`.
 

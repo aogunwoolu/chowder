@@ -20,7 +20,7 @@ public sealed record LogEntry(DateTime Time, string Text)
 
 /// <summary>
 /// Watches the lid, the connected displays and the power source, and puts the laptop to sleep
-/// when the lid is closed with nothing to show on.
+/// when the lid is closed with nothing to show on, or when the battery gets too low.
 /// </summary>
 public sealed class Watcher : IDisposable
 {
@@ -30,14 +30,29 @@ public sealed class Watcher : IDisposable
     private readonly DispatcherTimer _timer;
     private DateTime? _closedWithoutDisplaySince;
     private bool _sleeping;
+    private bool _batteryWarned;
 
     public LidState Lid { get; private set; } = LidState.Unknown;
     public IReadOnlyList<DisplayInfo> Displays { get; private set; } = Array.Empty<DisplayInfo>();
     public IEnumerable<DisplayInfo> ExternalDisplays => Displays.Where(d => !d.IsInternal);
     public int ExternalCount => ExternalDisplays.Count();
     public bool OnBattery => SystemParameters.PowerLineStatus == PowerLineStatus.Offline;
-    public int BatteryPercent => (int)Math.Round(System.Windows.Forms.SystemInformation.PowerStatus.BatteryLifePercent * 100);
+
+    /// <summary>Battery charge 0-100, or -1 if there's no battery or it can't be read.</summary>
+    public int BatteryPercent
+    {
+        get
+        {
+            var f = System.Windows.Forms.SystemInformation.PowerStatus.BatteryLifePercent;
+            return f is >= 0 and <= 1 ? (int)Math.Round(f * 100) : -1;
+        }
+    }
+
     public ObservableCollection<LogEntry> Recent { get; } = new();
+
+    /// <summary>When the current keep-awake period ends; DateTime.MaxValue means "until stopped". Null when off.</summary>
+    public DateTime? KeepAwakeUntil { get; private set; }
+    public bool KeepAwakeActive => KeepAwakeUntil is { } until && until > DateTime.Now;
 
     /// <summary>Seconds left before sleeping, or null when no countdown is running.</summary>
     public int? SecondsUntilSleep =>
@@ -46,6 +61,8 @@ public sealed class Watcher : IDisposable
             : null;
 
     public event Action? Changed;
+    public event Action? KeepAwakeChanged;
+    public event Action<string, string>? Notify;
 
     public Watcher(Settings settings)
     {
@@ -64,6 +81,32 @@ public sealed class Watcher : IDisposable
         _timer.Tick += (_, _) => Evaluate();
         _timer.Start();
     }
+
+    // Keep awake
+
+    /// <param name="duration">How long, or null for "until stopped".</param>
+    public void StartKeepAwake(TimeSpan? duration)
+    {
+        KeepAwakeUntil = duration is { } d ? DateTime.Now + d : DateTime.MaxValue;
+        Native.SetThreadExecutionState(Native.ES_CONTINUOUS | Native.ES_SYSTEM_REQUIRED);
+        Log(duration is { } t
+            ? $"Keeping awake until {KeepAwakeUntil:HH:mm}."
+            : "Keeping awake until stopped.");
+        KeepAwakeChanged?.Invoke();
+        Evaluate();
+    }
+
+    public void StopKeepAwake(string reason = "Stopped keeping awake.")
+    {
+        if (KeepAwakeUntil is null) return;
+        KeepAwakeUntil = null;
+        Native.SetThreadExecutionState(Native.ES_CONTINUOUS);
+        Log(reason);
+        KeepAwakeChanged?.Invoke();
+        Evaluate();
+    }
+
+    // Events from Windows
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
@@ -89,6 +132,8 @@ public sealed class Watcher : IDisposable
 
         if (state == LidState.Open)
             Log("Lid opened.");
+        else if (KeepAwakeActive)
+            Log("Lid closed. Staying awake because keep awake is on.");
         else if (!_settings.Enabled)
             Log("Lid closed. Clamshell mode is off, so Windows handles it.");
         else if (ExternalCount > 0)
@@ -99,12 +144,19 @@ public sealed class Watcher : IDisposable
         Evaluate();
     }
 
+    // The decision, made once a second and on every lid or display change
+
     private void Evaluate()
     {
         if (_sleeping) return;
         RefreshDisplays(log: true);
 
-        var shouldCount = _settings.Enabled && Lid == LidState.Closed && ExternalCount == 0;
+        if (KeepAwakeUntil is { } until && until <= DateTime.Now)
+            StopKeepAwake("Keep awake finished.");
+
+        if (CheckBattery()) return;
+
+        var shouldCount = _settings.Enabled && !KeepAwakeActive && Lid == LidState.Closed && ExternalCount == 0;
         if (!shouldCount)
         {
             _closedWithoutDisplaySince = null;
@@ -112,9 +164,41 @@ public sealed class Watcher : IDisposable
         else
         {
             _closedWithoutDisplaySince ??= DateTime.Now;
-            if (SecondsUntilSleep == 0) SleepNow();
+            if (SecondsUntilSleep == 0)
+            {
+                SleepNow($"Went to sleep: lid closed with no display for {_settings.GraceSeconds} s.");
+                return;
+            }
         }
         Changed?.Invoke();
+    }
+
+    /// <summary>Battery guard. Returns true if it put the laptop to sleep.</summary>
+    private bool CheckBattery()
+    {
+        var guard = _settings.BatteryGuardPercent;
+        var percent = BatteryPercent;
+        var guarding = guard > 0 && Lid == LidState.Closed && OnBattery && percent >= 0
+                       && (_settings.Enabled || KeepAwakeActive);
+        if (!guarding)
+        {
+            if (!OnBattery) _batteryWarned = false;
+            return false;
+        }
+
+        if (percent <= guard)
+        {
+            SleepNow($"Went to sleep: battery at {percent}% with the lid closed.");
+            return true;
+        }
+        if (percent <= guard + 10 && !_batteryWarned)
+        {
+            _batteryWarned = true;
+            Log($"Battery at {percent}% with the lid closed.");
+            Notify?.Invoke("Battery getting low",
+                $"{percent}% left. Chowder will put the laptop to sleep at {guard}% unless you plug in.");
+        }
+        return false;
     }
 
     private void RefreshDisplays(bool log)
@@ -130,11 +214,12 @@ public sealed class Watcher : IDisposable
         Displays = now;
     }
 
-    private async void SleepNow()
+    private async void SleepNow(string reason)
     {
         _sleeping = true;
         _closedWithoutDisplaySince = null;
-        Log($"Went to sleep: lid closed with no display for {_settings.GraceSeconds} s.");
+        if (KeepAwakeActive) StopKeepAwake("Stopped keeping awake to protect the battery.");
+        Log(reason);
         Changed?.Invoke();
 
         // SetSuspendState only returns once the laptop wakes up again.
@@ -142,6 +227,7 @@ public sealed class Watcher : IDisposable
 
         Log("Woke up.");
         _sleeping = false;
+        _batteryWarned = false;
         Evaluate();
     }
 
@@ -169,6 +255,7 @@ public sealed class Watcher : IDisposable
     public void Dispose()
     {
         _timer.Stop();
+        if (KeepAwakeUntil is not null) Native.SetThreadExecutionState(Native.ES_CONTINUOUS);
         if (_lidNotification != IntPtr.Zero) Native.UnregisterPowerSettingNotification(_lidNotification);
         _messageWindow.Dispose();
     }

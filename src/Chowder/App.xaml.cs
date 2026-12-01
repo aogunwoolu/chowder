@@ -53,6 +53,14 @@ public partial class App : Application
         Watcher = new Watcher(Settings);
         Watcher.Log(Settings.Enabled ? "Started. Clamshell mode is on." : "Started. Clamshell mode is off.");
         Watcher.Changed += UpdateTray;
+        Watcher.KeepAwakeChanged += () =>
+        {
+            LidAction.Apply(Settings, Watcher.KeepAwakeActive);
+            UpdateTray();
+            SettingsChanged?.Invoke();
+        };
+        Watcher.Notify += (title, text) => _tray?.ShowBalloonTip(8000, title, text, Forms.ToolTipIcon.None);
+        ScheduleUpdateChecks();
 
         Palette.Apply(Resources);
         CreateTray();
@@ -92,7 +100,7 @@ public partial class App : Application
         if (Settings.Enabled == enabled) return;
         Settings.Enabled = enabled;
         Settings.Save();
-        LidAction.Apply(Settings);
+        LidAction.Apply(Settings, Watcher.KeepAwakeActive);
         Watcher.Log(enabled ? "Clamshell mode turned on." : "Clamshell mode turned off.");
         UpdateTray();
         SettingsChanged?.Invoke();
@@ -101,9 +109,43 @@ public partial class App : Application
     public void SaveSettings()
     {
         Settings.Save();
-        LidAction.Apply(Settings);
+        LidAction.Apply(Settings, Watcher.KeepAwakeActive);
         StartupEntry.Set(Settings.StartWithWindows);
+        SettingsChanged?.Invoke();
     }
+
+    // Updates
+
+    public UpdateInfo? Update { get; private set; }
+
+    private void ScheduleUpdateChecks()
+    {
+        // First check shortly after start, then look again every few hours (it only goes online once a day).
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        timer.Tick += async (_, _) =>
+        {
+            timer.Interval = TimeSpan.FromHours(6);
+            await CheckForUpdateIfDue();
+        };
+        timer.Start();
+    }
+
+    private async System.Threading.Tasks.Task CheckForUpdateIfDue()
+    {
+        if (!Settings.CheckForUpdates || DateTime.Now - Settings.LastUpdateCheck < TimeSpan.FromHours(20)) return;
+        Settings.LastUpdateCheck = DateTime.Now;
+        Settings.Save();
+
+        var found = await UpdateChecker.CheckAsync();
+        if (found is null || found.Version == Update?.Version) return;
+        Update = found;
+        Watcher.Log($"Chowder {found.Version} is available.");
+        _tray?.ShowBalloonTip(8000, "Chowder update", $"Version {found.Version} is available. Open Chowder to get it.", Forms.ToolTipIcon.None);
+        SettingsChanged?.Invoke();
+    }
+
+    public void OpenUrl(string url) =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
 
     private void CreateTray()
     {

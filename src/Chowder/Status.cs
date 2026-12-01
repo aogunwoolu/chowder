@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -10,13 +11,21 @@ public static class Status
     {
         var names = w.ExternalDisplays.Select(d => d.Name).ToList();
 
+        if (w.KeepAwakeActive)
+            return ("Staying awake", $"{KeepAwakeText(w)}, even with the lid closed and nothing connected.");
+
         if (!s.Enabled)
             return ("Paused", "Closing the lid will put the laptop to sleep, as Windows normally does.");
 
         if (w.Lid == LidState.Closed)
         {
             if (names.Count > 0)
-                return ("Running with the lid closed", $"Showing on {JoinNames(names)}.");
+            {
+                var detail = $"Showing on {JoinNames(names)}.";
+                if (w.OnBattery && w.BatteryPercent >= 0)
+                    detail += $" On battery, {w.BatteryPercent}% left.";
+                return ("Running with the lid closed", detail);
+            }
             var left = w.SecondsUntilSleep ?? s.GraceSeconds;
             return ($"Sleeping in {left} s", "Connect a display to keep it awake.");
         }
@@ -24,16 +33,17 @@ public static class Status
         if (names.Count == 0)
             return ("Lid open", "No external display. Closing the lid now will put the laptop to sleep.");
 
-        var detail = names.Count == 1
+        var openDetail = names.Count == 1
             ? $"{names[0]} is connected, so you can close the lid."
             : $"{JoinNames(names)} are connected, so you can close the lid.";
         if (w.OnBattery && !s.AllowOnBattery)
-            detail = "You're on battery, so closing the lid will sleep the laptop. Plug in or allow battery use below.";
-        return ("Lid open", detail);
+            openDetail = "You're on battery, so closing the lid will sleep the laptop. Plug in or allow battery use in Settings.";
+        return ("Lid open", openDetail);
     }
 
     public static string Short(Watcher w, Settings s)
     {
+        if (w.KeepAwakeActive) return KeepAwakeText(w).ToLowerInvariant();
         if (!s.Enabled) return "paused";
         var displays = Watcher.Plural(w.ExternalCount, "display");
         return w.Lid switch
@@ -44,8 +54,18 @@ public static class Status
         };
     }
 
-    public static string Power(Watcher w) =>
-        w.OnBattery ? $"Battery, {w.BatteryPercent}%" : "Plugged in";
+    /// <summary>"Awake until 17:40" or "Awake until you stop it".</summary>
+    public static string KeepAwakeText(Watcher w) =>
+        w.KeepAwakeUntil is { } until && until != DateTime.MaxValue
+            ? $"Awake until {until:HH:mm}"
+            : "Awake until you stop it";
+
+    public static string Power(Watcher w)
+    {
+        var pct = w.BatteryPercent;
+        if (w.OnBattery) return pct >= 0 ? $"Battery, {pct}%" : "Battery";
+        return pct >= 0 && pct < 100 ? $"Plugged in, {pct}%" : "Plugged in";
+    }
 
     public static string Lid(Watcher w) => w.Lid switch
     {

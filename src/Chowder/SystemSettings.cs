@@ -13,6 +13,12 @@ public sealed class Settings
     public bool AllowOnBattery { get; set; } = true;
     public bool StartWithWindows { get; set; } = true;
 
+    /// <summary>With the lid closed on battery, sleep at this charge level. 0 turns the guard off.</summary>
+    public int BatteryGuardPercent { get; set; } = 10;
+
+    public bool CheckForUpdates { get; set; } = true;
+    public DateTime LastUpdateCheck { get; set; }
+
     private static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Chowder");
     private static string FilePath => Path.Combine(Folder, "settings.json");
     public static string LogPath => Path.Combine(Folder, "chowder.log");
@@ -49,11 +55,12 @@ public static class LidAction
     private const int DoNothing = 0;
     private const int Sleep = 1;
 
-    public static void Apply(Settings settings)
+    /// <param name="keepAwake">True while a "keep awake" timer is running; that overrides the lid on battery too.</param>
+    public static void Apply(Settings settings, bool keepAwake = false)
     {
-        var takeOver = settings.Enabled;
+        var takeOver = settings.Enabled || keepAwake;
         Write("/setacvalueindex", takeOver ? DoNothing : Sleep);
-        Write("/setdcvalueindex", takeOver && settings.AllowOnBattery ? DoNothing : Sleep);
+        Write("/setdcvalueindex", takeOver && (settings.AllowOnBattery || keepAwake) ? DoNothing : Sleep);
         PowerCfg("/setactive SCHEME_CURRENT");
     }
 
