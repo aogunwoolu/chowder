@@ -1,139 +1,165 @@
 <Window x:Class="Chowder.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Chowder"
         Title="Chowder"
-        Width="460" Height="720" MinWidth="400" MinHeight="480"
-        WindowStartupLocation="CenterScreen">
+        Width="1120" Height="740" MinWidth="820" MinHeight="520"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource Paper}">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="24,12,24,28">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="440" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
 
-            <!-- What's happening, in one sentence -->
-            <TextBlock x:Name="Headline" FontSize="24" FontWeight="SemiBold"
-                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="Lid open" />
-            <TextBlock x:Name="Detail" Margin="0,6,0,0" FontSize="14" TextWrapping="Wrap" MaxWidth="380" HorizontalAlignment="Left"
-                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+        <!-- Options -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Background="{DynamicResource Paper}">
+            <StackPanel Margin="24,14,24,28">
 
-            <!-- Master switch -->
-            <Border Style="{StaticResource Group}" Margin="0,22,0,0">
-                <Grid Margin="16,14,14,14">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Margin="0,0,16,0">
-                        <TextBlock Style="{StaticResource RowTitle}" Text="Clamshell mode" />
-                        <TextBlock Style="{StaticResource RowHint}"
-                                   Text="Keep working on your monitors with the lid closed. When the last one is unplugged, the laptop goes to sleep." />
+                <TextBlock x:Name="Headline" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Text="Lid open" />
+                <TextBlock x:Name="Detail" Margin="0,6,0,0" FontSize="14" TextWrapping="Wrap" Foreground="{DynamicResource Ink2}" />
+
+                <Border Style="{StaticResource Group}" Margin="0,22,0,0">
+                    <Grid Margin="16,14,14,14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,16,0">
+                            <TextBlock Style="{StaticResource RowTitle}" Text="Clamshell mode" />
+                            <TextBlock Style="{StaticResource RowHint}"
+                                       Text="Keep working on your monitors with the lid closed. When the last one is unplugged, the laptop goes to sleep." />
+                        </StackPanel>
+                        <CheckBox x:Name="EnabledSwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                                  AutomationProperties.Name="Clamshell mode" Click="EnabledSwitch_Click" />
+                    </Grid>
+                </Border>
+
+                <TextBlock Style="{StaticResource SectionLabel}" Text="Right now" />
+                <Border Style="{StaticResource Group}">
+                    <StackPanel>
+                        <Grid Margin="16,12">
+                            <TextBlock Style="{StaticResource RowTitle}" Text="Lid" />
+                            <TextBlock x:Name="LidValue" Style="{StaticResource RowValue}" />
+                        </Grid>
+                        <Rectangle Style="{StaticResource Divider}" />
+                        <Grid Margin="16,12">
+                            <TextBlock Style="{StaticResource RowTitle}" Text="Power" />
+                            <TextBlock x:Name="PowerValue" Style="{StaticResource RowValue}" />
+                        </Grid>
+                        <Rectangle Style="{StaticResource Divider}" />
+                        <Grid Margin="16,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource RowTitle}" Text="Displays" VerticalAlignment="Top" />
+                            <ItemsControl x:Name="DisplayList" Grid.Column="1" Margin="16,0,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Style="{StaticResource RowValue}" Text="{Binding}" Margin="0,0,0,2" TextTrimming="CharacterEllipsis" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Grid>
                     </StackPanel>
-                    <CheckBox x:Name="EnabledSwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
-                              AutomationProperties.Name="Clamshell mode" Click="EnabledSwitch_Click" />
+                </Border>
+
+                <TextBlock Style="{StaticResource SectionLabel}" Text="Settings" />
+                <Border Style="{StaticResource Group}">
+                    <StackPanel>
+                        <Grid Margin="16,12,14,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Sleep delay" />
+                                <TextBlock Style="{StaticResource RowHint}" Text="How long to wait with the lid closed and no display before sleeping." />
+                            </StackPanel>
+                            <ComboBox x:Name="DelayBox" Grid.Column="1" Width="96" VerticalAlignment="Center"
+                                      AutomationProperties.Name="Sleep delay" SelectionChanged="DelayBox_SelectionChanged">
+                                <ComboBoxItem Content="5 s" Tag="5" />
+                                <ComboBoxItem Content="10 s" Tag="10" />
+                                <ComboBoxItem Content="30 s" Tag="30" />
+                                <ComboBoxItem Content="1 min" Tag="60" />
+                            </ComboBox>
+                        </Grid>
+                        <Rectangle Style="{StaticResource Divider}" />
+                        <Grid Margin="16,12,14,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Allow on battery" />
+                                <TextBlock Style="{StaticResource RowHint}" Text="When this is off, closing the lid on battery sleeps the laptop even with a monitor connected." />
+                            </StackPanel>
+                            <CheckBox x:Name="BatterySwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                                      AutomationProperties.Name="Allow on battery" Click="SettingSwitch_Click" />
+                        </Grid>
+                        <Rectangle Style="{StaticResource Divider}" />
+                        <Grid Margin="16,12,14,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource RowTitle}" Text="Start with Windows" />
+                            <CheckBox x:Name="StartupSwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                                      AutomationProperties.Name="Start with Windows" Click="SettingSwitch_Click" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Grid Margin="2,26,0,8">
+                    <TextBlock Style="{StaticResource SectionLabel}" Margin="0" Text="Recent" />
+                    <TextBlock HorizontalAlignment="Right" VerticalAlignment="Bottom" FontSize="12">
+                        <Hyperlink Click="OpenLog_Click" Foreground="{DynamicResource Ink2}">Open full log</Hyperlink>
+                    </TextBlock>
                 </Grid>
-            </Border>
+                <Border Style="{StaticResource Group}">
+                    <ItemsControl x:Name="RecentList" Margin="16,10,16,10">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="52" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding TimeText}" FontSize="13" Typography.NumeralAlignment="Tabular" Foreground="{DynamicResource Ink3}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Text}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
 
-            <TextBlock Style="{StaticResource SectionLabel}" Text="Right now" />
-            <Border Style="{StaticResource Group}">
-                <StackPanel>
-                    <Grid Margin="16,12">
-                        <TextBlock Style="{StaticResource RowTitle}" Text="Lid" />
-                        <TextBlock x:Name="LidValue" Style="{StaticResource RowValue}" />
-                    </Grid>
-                    <Rectangle Style="{StaticResource Divider}" />
-                    <Grid Margin="16,12">
-                        <TextBlock Style="{StaticResource RowTitle}" Text="Power" />
-                        <TextBlock x:Name="PowerValue" Style="{StaticResource RowValue}" />
-                    </Grid>
-                    <Rectangle Style="{StaticResource Divider}" />
-                    <Grid Margin="16,12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Style="{StaticResource RowTitle}" Text="Displays" VerticalAlignment="Top" />
-                        <ItemsControl x:Name="DisplayList" Grid.Column="1" Margin="16,0,0,0">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock Style="{StaticResource RowValue}" Text="{Binding}" Margin="0,0,0,2" TextTrimming="CharacterEllipsis" />
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </Grid>
-                </StackPanel>
-            </Border>
+                <TextBlock Margin="2,14,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Ink3}"
+                           Text="Closing this window keeps Chowder running in the tray. Quit from the tray menu to hand the lid back to Windows." />
+            </StackPanel>
+        </ScrollViewer>
 
-            <TextBlock Style="{StaticResource SectionLabel}" Text="Settings" />
-            <Border Style="{StaticResource Group}">
-                <StackPanel>
-                    <Grid Margin="16,12,14,12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Style="{StaticResource RowTitle}" Text="Sleep delay" />
-                            <TextBlock Style="{StaticResource RowHint}" Text="How long to wait with the lid closed and no display before sleeping." />
-                        </StackPanel>
-                        <ComboBox x:Name="DelayBox" Grid.Column="1" Width="96" VerticalAlignment="Center"
-                                  AutomationProperties.Name="Sleep delay" SelectionChanged="DelayBox_SelectionChanged">
-                            <ComboBoxItem Content="5 s" Tag="5" />
-                            <ComboBoxItem Content="10 s" Tag="10" />
-                            <ComboBoxItem Content="30 s" Tag="30" />
-                            <ComboBoxItem Content="1 min" Tag="60" />
-                        </ComboBox>
-                    </Grid>
-                    <Rectangle Style="{StaticResource Divider}" />
-                    <Grid Margin="16,12,14,12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Style="{StaticResource RowTitle}" Text="Allow on battery" />
-                            <TextBlock Style="{StaticResource RowHint}" Text="When this is off, closing the lid on battery sleeps the laptop even with a monitor connected." />
-                        </StackPanel>
-                        <CheckBox x:Name="BatterySwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
-                                  AutomationProperties.Name="Allow on battery" Click="SettingSwitch_Click" />
-                    </Grid>
-                    <Rectangle Style="{StaticResource Divider}" />
-                    <Grid Margin="16,12,14,12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Style="{StaticResource RowTitle}" Text="Start with Windows" />
-                        <CheckBox x:Name="StartupSwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
-                                  AutomationProperties.Name="Start with Windows" Click="SettingSwitch_Click" />
-                    </Grid>
-                </StackPanel>
-            </Border>
+        <Rectangle Grid.Column="1" Width="1" Fill="{DynamicResource Line}" />
 
-            <Grid Margin="2,26,0,8">
-                <TextBlock Style="{StaticResource SectionLabel}" Margin="0" Text="Recent" />
-                <TextBlock HorizontalAlignment="Right" VerticalAlignment="Bottom" FontSize="12">
-                    <Hyperlink Click="OpenLog_Click">Open full log</Hyperlink>
-                </TextBlock>
-            </Grid>
-            <Border Style="{StaticResource Group}">
-                <ItemsControl x:Name="RecentList" Margin="16,10,16,10">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Grid Margin="0,4">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="52" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="{Binding TimeText}" FontSize="13" Typography.NumeralAlignment="Tabular"
-                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                                <TextBlock Grid.Column="1" Text="{Binding Text}" FontSize="13" TextWrapping="Wrap"
-                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                            </Grid>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </Border>
+        <!-- Canvas with the laptop -->
+        <Grid Grid.Column="2" Background="{DynamicResource DotCanvas}">
+            <local:LaptopView x:Name="Laptop">
+                <local:LaptopView.ContextMenu>
+                    <ContextMenu Opened="LaptopMenu_Opened">
+                        <MenuItem x:Name="KeepAwakeItem" Header="Keep awake with the lid closed" IsCheckable="True" Click="KeepAwakeItem_Click" />
+                        <Separator />
+                        <MenuItem Header="Reset view" Click="ResetView_Click" />
+                    </ContextMenu>
+                </local:LaptopView.ContextMenu>
+            </local:LaptopView>
 
-            <TextBlock Margin="2,14,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                       Text="Closing this window keeps Chowder running in the tray. Quit from the tray menu to hand the lid back to Windows." />
-        </StackPanel>
-    </ScrollViewer>
+            <TextBlock x:Name="CanvasCaption" Margin="20,16,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"
+                       FontSize="13" Foreground="{DynamicResource Ink2}" IsHitTestVisible="False" />
+            <TextBlock Margin="20,0,0,16" HorizontalAlignment="Left" VerticalAlignment="Bottom" FontSize="12"
+                       Foreground="{DynamicResource Ink3}" IsHitTestVisible="False"
+                       Text="Drag to turn. Scroll to zoom. Double-click to reset. Right-click for options." />
+        </Grid>
+    </Grid>
 </Window>

@@ -53,12 +53,29 @@ public partial class App : Application
         Watcher.Log(Settings.Enabled ? "Started. Clamshell mode is on." : "Started. Clamshell mode is off.");
         Watcher.Changed += UpdateTray;
 
+        Palette.Apply(Resources);
         CreateTray();
-        SystemEvents.UserPreferenceChanged += (_, _) => Dispatcher.BeginInvoke(UpdateTray);
+        SystemEvents.UserPreferenceChanged += (_, _) => Dispatcher.BeginInvoke(() =>
+        {
+            Palette.Apply(Resources);
+            UpdateTray();
+        });
 
         if (!e.Args.Contains("--background"))
+        {
             ShowWindow();
+        }
+        else
+        {
+            // Started at login straight into the tray: give back start-up memory once things settle.
+            var settle = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+            settle.Tick += (_, _) => { settle.Stop(); TrimMemory(); };
+            settle.Start();
+        }
     }
+
+    /// <summary>Raised when settings change from anywhere (window, tray, or the laptop's right-click menu).</summary>
+    public event Action? SettingsChanged;
 
     public void SetEnabled(bool enabled)
     {
@@ -68,6 +85,7 @@ public partial class App : Application
         LidAction.Apply(Settings);
         Watcher.Log(enabled ? "Clamshell mode turned on." : "Clamshell mode turned off.");
         UpdateTray();
+        SettingsChanged?.Invoke();
     }
 
     public void SaveSettings()
@@ -96,14 +114,25 @@ public partial class App : Application
     private void UpdateTray()
     {
         if (_tray is null) return;
-        _tray.Icon = IconStore.Tray(Settings.Enabled);
-        _tray.Text = Truncate($"Chowder: {Status.Short(Watcher, Settings)}", 127);
-        if (_toggleItem is not null) _toggleItem.Checked = Settings.Enabled;
+        // Only touch the tray when something changed; every update makes the shell redraw the icon.
+        var icon = IconStore.Tray(Settings.Enabled);
+        if (!ReferenceEquals(_tray.Icon, icon)) _tray.Icon = icon;
+        var text = Truncate($"Chowder: {Status.Short(Watcher, Settings)}", 127);
+        if (_tray.Text != text) _tray.Text = text;
+        if (_toggleItem is not null && _toggleItem.Checked != Settings.Enabled) _toggleItem.Checked = Settings.Enabled;
     }
 
     private void ShowWindow()
     {
-        _window ??= new MainWindow();
+        if (_window is null)
+        {
+            _window = new MainWindow();
+            _window.Closed += (_, _) =>
+            {
+                _window = null;
+                if (!IsQuitting) Dispatcher.BeginInvoke(TrimMemory, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            };
+        }
         if (!_window.IsVisible) _window.Show();
         if (_window.WindowState == WindowState.Minimized) _window.WindowState = WindowState.Normal;
         _window.Activate();
@@ -131,4 +160,17 @@ public partial class App : Application
     }
 
     private static string Truncate(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
+
+    /// <summary>After the window closes, hand unused memory back to Windows so the tray app stays small.</summary>
+    private static void TrimMemory()
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        using var self = System.Diagnostics.Process.GetCurrentProcess();
+        SetProcessWorkingSetSize(self.Handle, -1, -1);
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern bool SetProcessWorkingSetSize(IntPtr process, nint min, nint max);
 }

@@ -60,7 +60,7 @@ public sealed class Watcher : IDisposable
         Displays = DisplayProbe.GetActive();
 
         // Polling backs up the notifications; some docks change displays without a clean broadcast.
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
         _timer.Tick += (_, _) => Evaluate();
         _timer.Start();
     }
