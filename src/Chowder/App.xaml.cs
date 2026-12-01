@@ -1,0 +1,134 @@
+using System;
+using System.Linq;
+using System.Threading;
+using System.Windows;
+using Microsoft.Win32;
+using Forms = System.Windows.Forms;
+
+namespace Chowder;
+
+public partial class App : Application
+{
+    private const string InstanceMutexName = @"Local\Chowder.SingleInstance";
+    private const string ShowEventName = @"Local\Chowder.Show";
+
+    private Mutex? _instanceMutex;
+    private EventWaitHandle? _showEvent;
+    private Forms.NotifyIcon? _tray;
+    private Forms.ToolStripMenuItem? _toggleItem;
+    private MainWindow? _window;
+
+    public Settings Settings { get; private set; } = new();
+    public Watcher Watcher { get; private set; } = null!;
+    public bool IsQuitting { get; private set; }
+
+    public static new App Current => (App)Application.Current;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        _instanceMutex = new Mutex(true, InstanceMutexName, out var firstInstance);
+        if (!firstInstance)
+        {
+            // Already running: ask that copy to show its window, then leave.
+            try { EventWaitHandle.OpenExisting(ShowEventName).Set(); } catch { }
+            Shutdown();
+            return;
+        }
+
+        _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
+        var listener = new Thread(() =>
+        {
+            while (_showEvent.WaitOne())
+                Dispatcher.BeginInvoke(ShowWindow);
+        }) { IsBackground = true };
+        listener.Start();
+
+        Settings = Settings.Load();
+        LidAction.Apply(Settings);
+        StartupEntry.Set(Settings.StartWithWindows);
+
+        Watcher = new Watcher(Settings);
+        Watcher.Log(Settings.Enabled ? "Started. Clamshell mode is on." : "Started. Clamshell mode is off.");
+        Watcher.Changed += UpdateTray;
+
+        CreateTray();
+        SystemEvents.UserPreferenceChanged += (_, _) => Dispatcher.BeginInvoke(UpdateTray);
+
+        if (!e.Args.Contains("--background"))
+            ShowWindow();
+    }
+
+    public void SetEnabled(bool enabled)
+    {
+        if (Settings.Enabled == enabled) return;
+        Settings.Enabled = enabled;
+        Settings.Save();
+        LidAction.Apply(Settings);
+        Watcher.Log(enabled ? "Clamshell mode turned on." : "Clamshell mode turned off.");
+        UpdateTray();
+    }
+
+    public void SaveSettings()
+    {
+        Settings.Save();
+        LidAction.Apply(Settings);
+        StartupEntry.Set(Settings.StartWithWindows);
+    }
+
+    private void CreateTray()
+    {
+        _toggleItem = new Forms.ToolStripMenuItem("Clamshell mode") { CheckOnClick = false };
+        _toggleItem.Click += (_, _) => SetEnabled(!Settings.Enabled);
+
+        var menu = new Forms.ContextMenuStrip();
+        menu.Items.Add("Open Chowder", null, (_, _) => ShowWindow());
+        menu.Items.Add(_toggleItem);
+        menu.Items.Add(new Forms.ToolStripSeparator());
+        menu.Items.Add("Quit", null, (_, _) => Quit());
+
+        _tray = new Forms.NotifyIcon { ContextMenuStrip = menu, Visible = true };
+        _tray.MouseClick += (_, args) => { if (args.Button == Forms.MouseButtons.Left) ShowWindow(); };
+        UpdateTray();
+    }
+
+    private void UpdateTray()
+    {
+        if (_tray is null) return;
+        _tray.Icon = IconStore.Tray(Settings.Enabled);
+        _tray.Text = Truncate($"Chowder: {Status.Short(Watcher, Settings)}", 127);
+        if (_toggleItem is not null) _toggleItem.Checked = Settings.Enabled;
+    }
+
+    private void ShowWindow()
+    {
+        _window ??= new MainWindow();
+        if (!_window.IsVisible) _window.Show();
+        if (_window.WindowState == WindowState.Minimized) _window.WindowState = WindowState.Normal;
+        _window.Activate();
+    }
+
+    public void Quit()
+    {
+        IsQuitting = true;
+        _window?.Close();
+        Shutdown();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        if (Watcher is not null)
+        {
+            // Hand the lid back to Windows so closing it sleeps the laptop while Chowder isn't running.
+            LidAction.Restore();
+            Watcher.Log("Quit. Closing the lid will sleep the laptop again.");
+            Watcher.Dispose();
+        }
+        if (_tray is not null) { _tray.Visible = false; _tray.Dispose(); }
+        _instanceMutex?.Dispose();
+        base.OnExit(e);
+    }
+
+    private static string Truncate(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
+}
