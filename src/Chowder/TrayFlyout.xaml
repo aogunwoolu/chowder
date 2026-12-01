@@ -42,6 +42,7 @@
     <StackPanel>
         <!-- Mini canvas: the same laptop, not interactive -->
         <Grid Height="128" Background="{DynamicResource DotCanvas}">
+            <Rectangle Fill="{DynamicResource CanvasFade}" IsHitTestVisible="False" />
             <local:LaptopView x:Name="Laptop" IsHitTestVisible="False" />
             <TextBlock x:Name="Caption" Margin="12,10,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"
                        FontSize="12" Foreground="{DynamicResource Ink2}" />
