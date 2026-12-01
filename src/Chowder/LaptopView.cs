@@ -51,6 +51,9 @@ public sealed class LaptopView : FrameworkElement
 
     public event Action? ContextRequested;
 
+    /// <summary>Extra size multiplier, for small placements like the tray menu.</summary>
+    public double Scale { get; set; } = 1;
+
     public LaptopView()
     {
         Cursor = Cursors.SizeAll;
@@ -158,7 +161,7 @@ public sealed class LaptopView : FrameworkElement
         // Keep the model centred as the lid moves: a closed laptop is a flat slab, an open one is tall.
         var t = _lid / OpenAngle;
         var modelCentre = new V3(0, 0.02 + 0.55 * t, 1.1 - 0.4 * t);
-        var view = new Camera(_yaw, _pitch, _zoom, size, modelCentre);
+        var view = new Camera(_yaw, _pitch, _zoom * Scale, size, modelCentre);
         var lidRad = _lid * Math.PI / 180;
 
         var parts = new[]

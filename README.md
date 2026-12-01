@@ -16,7 +16,7 @@ Windows can only do half of this on its own. Its "When I close the lid" setting 
 - Sleeps it once the lid is closed and no external display is left, after a short delay (5 s to 1 min, default 10 s). The delay gives you time to close the lid and then plug in the dock.
 - Optionally does the same on battery. With **Allow on battery** off, closing the lid on battery sleeps the laptop as usual.
 - Shows a 3D laptop that opens and closes with your real lid. Drag to turn it, scroll to zoom, double-click to reset, right-click to switch clamshell mode on or off.
-- Lives in the tray. The shell icon is solid when clamshell mode is on and dimmed when it's paused.
+- Lives in the tray. The shell icon is solid when clamshell mode is on and dimmed when it's paused. Clicking it opens a small menu in the same style: a mini laptop, the current state, the on/off switch, and Open and Quit. Double-click opens the full window.
 - Keeps a short history of what happened and a full log at `%APPDATA%\Chowder\chowder.log`.
 
 When you quit Chowder it sets the lid action back to *Sleep*, so the laptop never ends up in a state where closing the lid does nothing and nobody is watching.
@@ -55,7 +55,7 @@ dotnet publish src/Chowder -c Release -r win-x64 --self-contained false -p:Publi
 
 The icons are drawn by `tools/make-icons.ps1`.
 
-Debug builds read three environment variables for checking the UI without touching the hardware: `CHOWDER_PREVIEW_LID` (`open` or `closed`), `CHOWDER_PREVIEW_THEME` (`light` or `dark`) and `CHOWDER_PREVIEW_VIEW` (`yaw,pitch` in degrees).
+Debug builds read a few environment variables for checking the UI without touching the hardware: `CHOWDER_PREVIEW_LID` (`open` or `closed`), `CHOWDER_PREVIEW_THEME` (`light` or `dark`), `CHOWDER_PREVIEW_VIEW` (`yaw,pitch` in degrees) and `CHOWDER_PREVIEW_FLYOUT=1` (opens the tray menu on launch).
 
 ## Known limits
 

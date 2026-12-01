@@ -15,8 +15,9 @@ public partial class App : Application
     private Mutex? _instanceMutex;
     private EventWaitHandle? _showEvent;
     private Forms.NotifyIcon? _tray;
-    private Forms.ToolStripMenuItem? _toggleItem;
     private MainWindow? _window;
+    private TrayFlyout? _flyout;
+    private DateTime _flyoutClosedAt;
 
     public Settings Settings { get; private set; } = new();
     public Watcher Watcher { get; private set; } = null!;
@@ -61,6 +62,15 @@ public partial class App : Application
             UpdateTray();
         });
 
+#if DEBUG
+        // Development aid: CHOWDER_PREVIEW_FLYOUT=1 opens the tray menu near the bottom-right corner on launch.
+        if (Environment.GetEnvironmentVariable("CHOWDER_PREVIEW_FLYOUT") == "1")
+        {
+            var area = Forms.Screen.PrimaryScreen!.WorkingArea;
+            ToggleFlyout(new System.Drawing.Point(area.Right - 120, area.Bottom));
+            return;
+        }
+#endif
         if (!e.Args.Contains("--background"))
         {
             ShowWindow();
@@ -97,18 +107,32 @@ public partial class App : Application
 
     private void CreateTray()
     {
-        _toggleItem = new Forms.ToolStripMenuItem("Clamshell mode") { CheckOnClick = false };
-        _toggleItem.Click += (_, _) => SetEnabled(!Settings.Enabled);
-
-        var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("Open Chowder", null, (_, _) => ShowWindow());
-        menu.Items.Add(_toggleItem);
-        menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("Quit", null, (_, _) => Quit());
-
-        _tray = new Forms.NotifyIcon { ContextMenuStrip = menu, Visible = true };
-        _tray.MouseClick += (_, args) => { if (args.Button == Forms.MouseButtons.Left) ShowWindow(); };
+        _tray = new Forms.NotifyIcon { Visible = true };
+        // Left or right click opens Chowder's own menu; double-click opens the full window.
+        _tray.MouseUp += (_, args) =>
+        {
+            if (args.Button is Forms.MouseButtons.Left or Forms.MouseButtons.Right)
+                ToggleFlyout(Forms.Cursor.Position);
+        };
+        _tray.MouseDoubleClick += (_, _) => { _flyout?.Close(); ShowWindow(); };
         UpdateTray();
+    }
+
+    private void ToggleFlyout(System.Drawing.Point at)
+    {
+        if (_flyout is not null) { _flyout.Close(); return; }
+        // Clicking the tray icon while the menu is open first closes it (it loses focus); don't reopen it straight away.
+        if ((DateTime.UtcNow - _flyoutClosedAt).TotalMilliseconds < 300) return;
+
+        _flyout = new TrayFlyout(at);
+        _flyout.Closed += (_, _) =>
+        {
+            _flyout = null;
+            _flyoutClosedAt = DateTime.UtcNow;
+            if (_window is null && !IsQuitting)
+                Dispatcher.BeginInvoke(TrimMemory, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        };
+        _flyout.Show();
     }
 
     private void UpdateTray()
@@ -119,8 +143,9 @@ public partial class App : Application
         if (!ReferenceEquals(_tray.Icon, icon)) _tray.Icon = icon;
         var text = Truncate($"Chowder: {Status.Short(Watcher, Settings)}", 127);
         if (_tray.Text != text) _tray.Text = text;
-        if (_toggleItem is not null && _toggleItem.Checked != Settings.Enabled) _toggleItem.Checked = Settings.Enabled;
     }
+
+    public void OpenMainWindow() => ShowWindow();
 
     private void ShowWindow()
     {
@@ -141,6 +166,7 @@ public partial class App : Application
     public void Quit()
     {
         IsQuitting = true;
+        _flyout?.Close();
         _window?.Close();
         Shutdown();
     }
