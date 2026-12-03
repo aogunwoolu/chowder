@@ -11,6 +11,7 @@ public partial class App : Application
 {
     private const string InstanceMutexName = @"Local\Chowder.SingleInstance";
     private const string ShowEventName = @"Local\Chowder.Show";
+    private const string QuitEventName = @"Local\Chowder.Quit";
 
     private Mutex? _instanceMutex;
     private EventWaitHandle? _showEvent;
@@ -45,6 +46,11 @@ public partial class App : Application
                 Dispatcher.BeginInvoke(ShowWindow);
         }) { IsBackground = true };
         listener.Start();
+
+        // Buffet sets this to restart Chowder after an update, or before removing it. Quitting this way
+        // still hands the lid back to Windows, which ending the process wouldn't.
+        var quitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, QuitEventName);
+        new Thread(() => { if (quitEvent.WaitOne()) Dispatcher.BeginInvoke(Quit); }) { IsBackground = true }.Start();
 
         Settings = Settings.Load();
         LidAction.Apply(Settings);
@@ -133,6 +139,8 @@ public partial class App : Application
     private async System.Threading.Tasks.Task CheckForUpdateIfDue()
     {
         if (!Settings.CheckForUpdates || DateTime.Now - Settings.LastUpdateCheck < TimeSpan.FromHours(20)) return;
+        // Buffet is keeping Chowder up to date, so there's nothing for Chowder to say about it.
+        if (UpdateChecker.BuffetKeepsUpdated()) { Update = null; return; }
         Settings.LastUpdateCheck = DateTime.Now;
         Settings.Save();
 
