@@ -69,6 +69,7 @@ public partial class App : Application
             UpdateTray();
             SettingsChanged?.Invoke();
         };
+        Watcher.PowerSchemeChanged += () => LidAction.Apply(Settings, Watcher.KeepAwakeActive);
         Watcher.Notify += (title, text) => _tray?.ShowBalloonTip(8000, title, text, Forms.ToolTipIcon.None);
         ScheduleUpdateChecks();
 
@@ -232,8 +233,8 @@ public partial class App : Application
         if (Watcher is not null)
         {
             // Hand the lid back to Windows so closing it sleeps the laptop while Chowder isn't running.
-            LidAction.Restore();
-            Watcher.Log("Quit. Closing the lid will sleep the laptop again.");
+            LidAction.Restore(Settings);
+            Watcher.Log("Quit. Closing the lid does what Windows is set to do again.");
             Watcher.Dispose();
         }
         if (_tray is not null) { _tray.Visible = false; _tray.Dispose(); }
@@ -246,8 +247,8 @@ public partial class App : Application
     private void OnCrash(object error)
     {
         if (Interlocked.Exchange(ref _crashed, 1) == 1) return;
-        LidAction.Restore();
-        try { Watcher?.Log($"Chowder stopped after an error. Closing the lid will sleep the laptop again. {error}"); } catch { }
+        try { LidAction.Restore(Settings); } catch { }
+        try { Watcher?.Log($"Chowder stopped after an error. Closing the lid does what Windows is set to do again. {error}"); } catch { }
     }
 
     private static string Truncate(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";

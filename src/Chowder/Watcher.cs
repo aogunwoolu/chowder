@@ -27,6 +27,8 @@ public sealed class Watcher : IDisposable
     private readonly Settings _settings;
     private readonly HwndSource _messageWindow;
     private readonly IntPtr _lidNotification;
+    private readonly IntPtr _schemeNotification;
+    private uint _handBackAction = LidAction.Sleep;
     private readonly DispatcherTimer _timer;
     private DateTime? _closedWithoutDisplaySince;
     private bool _sleeping;
@@ -38,6 +40,9 @@ public sealed class Watcher : IDisposable
     /// the laptop. Windows only reads its lid setting when the lid closes, so Chowder does the sleeping itself.
     /// </summary>
     public bool HandedBack { get; private set; }
+
+    /// <summary>True when the handed-back countdown ends in hibernation rather than sleep.</summary>
+    public bool HandBackHibernates => HandedBack && _handBackAction == LidAction.Hibernate;
 
     public LidState Lid { get; private set; } = LidState.Unknown;
     public IReadOnlyList<DisplayInfo> Displays { get; private set; } = Array.Empty<DisplayInfo>();
@@ -74,6 +79,9 @@ public sealed class Watcher : IDisposable
     public event Action? KeepAwakeChanged;
     public event Action<string, string>? Notify;
 
+    /// <summary>The user switched power plan; the lid setting has to be applied to the new one.</summary>
+    public event Action? PowerSchemeChanged;
+
     public Watcher(Settings settings)
     {
         _settings = settings;
@@ -83,6 +91,8 @@ public sealed class Watcher : IDisposable
         _messageWindow.AddHook(WndProc);
         var lidGuid = Native.GUID_LIDSWITCH_STATE_CHANGE;
         _lidNotification = Native.RegisterPowerSettingNotification(_messageWindow.Handle, ref lidGuid, 0);
+        var schemeGuid = Native.GUID_ACTIVE_POWERSCHEME;
+        _schemeNotification = Native.RegisterPowerSettingNotification(_messageWindow.Handle, ref schemeGuid, 0);
 
         Displays = DisplayProbe.GetActive() ?? Array.Empty<DisplayInfo>();
 
@@ -126,6 +136,15 @@ public sealed class Watcher : IDisposable
             var setting = Marshal.PtrToStructure<Native.POWERBROADCAST_SETTING>(lParam);
             if (setting.PowerSetting == Native.GUID_LIDSWITCH_STATE_CHANGE)
                 OnLidChanged(setting.Data == 0 ? LidState.Closed : LidState.Open);
+            else if (setting.PowerSetting == Native.GUID_ACTIVE_POWERSCHEME)
+                PowerSchemeChanged?.Invoke(); // Applying is a no-op when nothing differs, so this can't loop.
+        }
+        else if (msg == Native.WM_POWERBROADCAST && wParam.ToInt32() == Native.PBT_APMRESUMEAUTOMATIC && !_sleeping)
+        {
+            // Windows slept on its own. A countdown from before then would otherwise fire the moment it wakes.
+            _closedWithoutDisplaySince = null;
+            HandedBack = false;
+            _tookOver = null;
         }
         else if (msg == Native.WM_DISPLAYCHANGE)
         {
@@ -167,8 +186,9 @@ public sealed class Watcher : IDisposable
 
         if (CheckBattery()) return;
 
-        // Mirrors LidAction.Apply for the current power source: would closing the lid now leave the laptop awake?
-        var takeOver = (_settings.Enabled || KeepAwakeActive) && (!OnBattery || _settings.AllowOnBattery || KeepAwakeActive);
+        // What Windows would do if the lid closed now, on this plan and power source.
+        var action = Lid == LidState.Closed ? LidAction.Current(OnBattery) : LidAction.DoNothing;
+        var takeOver = action == LidAction.DoNothing;
         if (Lid != LidState.Closed || takeOver)
         {
             HandedBack = false;
@@ -177,11 +197,13 @@ public sealed class Watcher : IDisposable
         {
             // Only on a change, never at start-up: Windows leaves a laptop awake that started with the lid closed.
             HandedBack = true;
-            Log(!_settings.Enabled ? "Clamshell mode turned off with the lid closed."
-                : !KeepAwakeActive && OnBattery && !_settings.AllowOnBattery ? "On battery with the lid closed, and battery use is off."
-                : "Keep awake ended with the lid closed.");
+            _handBackAction = action;
+            Log(action == LidAction.Hibernate
+                ? "The lid is closed, and closing it now hibernates the laptop."
+                : "The lid is closed, and closing it now sleeps the laptop.");
         }
-        _tookOver = takeOver;
+        // Forget it while the lid is open, so closing the lid itself never counts as a change.
+        _tookOver = Lid == LidState.Closed ? takeOver : null;
 
         var shouldCount = Lid == LidState.Closed
                           && (HandedBack || (_settings.Enabled && !KeepAwakeActive && ExternalCount == 0));
@@ -194,9 +216,12 @@ public sealed class Watcher : IDisposable
             _closedWithoutDisplaySince ??= DateTime.Now;
             if (SecondsUntilSleep == 0)
             {
-                SleepNow(HandedBack
-                    ? "Went to sleep: lid closed, as Windows normally does."
-                    : $"Went to sleep: lid closed with no display for {_settings.GraceSeconds} s.");
+                if (HandBackHibernates)
+                    SleepNow("Hibernated: lid closed, as Windows is set to do.", hibernate: true);
+                else
+                    SleepNow(HandedBack
+                        ? "Went to sleep: lid closed, as Windows is set to do."
+                        : $"Went to sleep: lid closed with no display for {_settings.GraceSeconds} s.");
                 return;
             }
         }
@@ -245,19 +270,33 @@ public sealed class Watcher : IDisposable
         Displays = now;
     }
 
-    private async void SleepNow(string reason)
+    private async void SleepNow(string reason, bool hibernate = false)
     {
         _sleeping = true;
         _closedWithoutDisplaySince = null;
         HandedBack = false;
+        _tookOver = null;
         if (KeepAwakeActive) StopKeepAwake("Stopped keeping awake to protect the battery.");
         Log(reason);
         Changed?.Invoke();
 
-        // SetSuspendState only returns once the laptop wakes up again, or straight away if Windows refuses.
-        var slept = await Task.Run(() => Native.SetSuspendState(false, false, false));
+        if (Native.ModernStandby && !hibernate)
+        {
+            // Modern Standby laptops have no S3 sleep to ask for. Turning the screens off with the lid closed is
+            // what sends them into standby. The call returns straight away, so there's no "woke up" to wait for.
+            Native.SendMessage(_messageWindow.Handle, Native.WM_SYSCOMMAND, Native.SC_MONITORPOWER, 2);
+            _sleeping = false;
+            return;
+        }
 
-        Log(slept ? "Woke up." : $"Windows wouldn't sleep (error {Marshal.GetLastWin32Error()}).");
+        // SetSuspendState only returns once the laptop wakes up again, or straight away if Windows refuses.
+        var (slept, error) = await Task.Run(() =>
+        {
+            var ok = Native.SetSuspendState(hibernate, false, false);
+            return (ok, ok ? 0 : Marshal.GetLastWin32Error());
+        });
+
+        Log(slept ? "Woke up." : $"Windows wouldn't {(hibernate ? "hibernate" : "sleep")} (error {error}).");
         _sleeping = false;
         _batteryWarned = false;
         Evaluate();
@@ -289,6 +328,7 @@ public sealed class Watcher : IDisposable
         _timer.Stop();
         if (KeepAwakeUntil is not null) Native.SetThreadExecutionState(Native.ES_CONTINUOUS);
         if (_lidNotification != IntPtr.Zero) Native.UnregisterPowerSettingNotification(_lidNotification);
+        if (_schemeNotification != IntPtr.Zero) Native.UnregisterPowerSettingNotification(_schemeNotification);
         _messageWindow.Dispose();
     }
 }

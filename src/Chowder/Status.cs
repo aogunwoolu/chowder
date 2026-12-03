@@ -15,12 +15,13 @@ public static class Status
             return ("Staying awake", $"{KeepAwakeText(w)}, even with the lid closed and nothing connected.");
 
         if (w.HandedBack)
-            return ($"Sleeping in {w.SecondsUntilSleep ?? s.GraceSeconds} s", !s.Enabled
-                ? "Clamshell mode is off, so the closed lid sleeps the laptop. Turn it back on to stay awake."
-                : "You're on battery and battery use is off. Plug in to stay awake.");
+            return ($"{(w.HandBackHibernates ? "Hibernating" : "Sleeping")} in {w.SecondsUntilSleep ?? s.GraceSeconds} s",
+                !s.Enabled ? "Clamshell mode is off, so the closed lid does what Windows is set to do. Turn it back on to stay awake."
+                : w.OnBattery && !s.AllowOnBattery ? "You're on battery and battery use is off. Plug in to stay awake."
+                : "The lid is closed and Windows is set to act on it.");
 
         if (!s.Enabled)
-            return ("Paused", "Closing the lid will put the laptop to sleep, as Windows normally does.");
+            return ("Paused", "Closing the lid does what Windows is set to do, usually sleep.");
 
         if (w.Lid == LidState.Closed)
         {
@@ -49,7 +50,7 @@ public static class Status
     public static string Short(Watcher w, Settings s)
     {
         if (w.KeepAwakeActive) return KeepAwakeText(w).ToLowerInvariant();
-        if (w.HandedBack) return $"sleeping in {w.SecondsUntilSleep ?? s.GraceSeconds} s";
+        if (w.HandedBack) return $"{(w.HandBackHibernates ? "hibernating" : "sleeping")} in {w.SecondsUntilSleep ?? s.GraceSeconds} s";
         if (!s.Enabled) return "paused";
         var displays = Watcher.Plural(w.ExternalCount, "display");
         return w.Lid switch

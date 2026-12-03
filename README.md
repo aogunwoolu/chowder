@@ -68,8 +68,9 @@ Chowder checks GitHub for a newer release at most once a day and shows a note in
 
 - **Lid:** registers for `GUID_LIDSWITCH_STATE_CHANGE` power notifications on a hidden window.
 - **Displays:** reads the active display paths with `QueryDisplayConfig` and treats anything that isn't the internal panel as external. DisplayLink docks count.
-- **Sleep:** calls `SetSuspendState` when the lid has been closed with no external display for the chosen delay.
-- **Lid action:** writes the "Lid close action" power setting with `powercfg` (no admin rights needed).
+- **Sleep:** calls `SetSuspendState` when the lid has been closed with no external display for the chosen delay. On Modern Standby laptops, which have no S3 sleep, it turns the screens off instead, which sends them into standby.
+- **Lid action:** writes the "Lid close action" power setting with `PowerWriteACValueIndex` and `PowerWriteDCValueIndex` (no admin rights needed). The values it replaced are saved per power plan and put back when clamshell mode is off or Chowder quits, so a lid set to Hibernate or Shut down stays that way. Switching power plan moves the setting to the new plan.
+- **Settings changed with the lid closed:** Windows only reads the lid action when the lid closes, so if a change means Windows would now sleep the laptop, Chowder counts down and does it itself.
 - **Startup:** adds itself to `HKCU\...\Run` when **Start with Windows** is on.
 - **Keep awake:** `SetThreadExecutionState(ES_SYSTEM_REQUIRED)` while the timer runs.
 - **Wake devices:** `powercfg /devicequery` to list them, `powercfg /deviceenablewake` and `/devicedisablewake` (elevated) to change them.
@@ -100,7 +101,8 @@ Debug builds read a few environment variables for checking the UI without touchi
 
 ## Known limits
 
-- If Chowder crashes instead of quitting, the lid action stays on *Do nothing* until it starts again. Windows' normal idle sleep timer still applies.
+- If Chowder crashes it puts the lid action back on the way out. If it's ended from Task Manager it can't, and the lid action stays on *Do nothing* until Chowder starts again. Windows' normal idle sleep timer still applies.
+- Modern Standby laptops haven't been tested yet.
 - Some laptops report the lid state late or not at all. Chowder shows "Checking" in that case and won't sleep the machine on its own.
 
 ## The family

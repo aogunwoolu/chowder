@@ -7,6 +7,7 @@ internal static class Native
 {
     public const int WM_POWERBROADCAST = 0x0218;
     public const int PBT_POWERSETTINGCHANGE = 0x8013;
+    public const int PBT_APMRESUMEAUTOMATIC = 0x0012;
     public const int WM_DISPLAYCHANGE = 0x007E;
 
     public static readonly Guid GUID_LIDSWITCH_STATE_CHANGE = new("BA3E0F4D-B817-4094-A2D1-D56379E6A0F3");
@@ -25,8 +26,54 @@ internal static class Native
         public byte Data;
     }
 
+    public static readonly Guid GUID_ACTIVE_POWERSCHEME = new("31F9F286-5084-42FE-B720-2B0264993763");
+
     [DllImport("powrprof.dll", SetLastError = true)]
     public static extern bool SetSuspendState(bool hibernate, bool forceCritical, bool disableWakeEvent);
+
+    // Power plans
+
+    [DllImport("powrprof.dll")]
+    public static extern uint PowerGetActiveScheme(IntPtr userRootPowerKey, out IntPtr activePolicyGuid);
+
+    [DllImport("powrprof.dll")]
+    public static extern uint PowerSetActiveScheme(IntPtr userRootPowerKey, ref Guid schemeGuid);
+
+    [DllImport("powrprof.dll")]
+    public static extern uint PowerReadACValueIndex(IntPtr rootPowerKey, ref Guid schemeGuid, ref Guid subGroupGuid, ref Guid settingGuid, out uint value);
+
+    [DllImport("powrprof.dll")]
+    public static extern uint PowerReadDCValueIndex(IntPtr rootPowerKey, ref Guid schemeGuid, ref Guid subGroupGuid, ref Guid settingGuid, out uint value);
+
+    [DllImport("powrprof.dll")]
+    public static extern uint PowerWriteACValueIndex(IntPtr rootPowerKey, ref Guid schemeGuid, ref Guid subGroupGuid, ref Guid settingGuid, uint value);
+
+    [DllImport("powrprof.dll")]
+    public static extern uint PowerWriteDCValueIndex(IntPtr rootPowerKey, ref Guid schemeGuid, ref Guid subGroupGuid, ref Guid settingGuid, uint value);
+
+    [DllImport("kernel32.dll")]
+    public static extern IntPtr LocalFree(IntPtr mem);
+
+    [DllImport("powrprof.dll")]
+    private static extern bool GetPwrCapabilities([Out] byte[] capabilities);
+
+    /// <summary>
+    /// True on laptops with Modern Standby (S0 low power idle) and no S3 sleep, where SetSuspendState can't sleep.
+    /// Reads SYSTEM_POWER_CAPABILITIES: SystemS3 is byte 5, AoAc byte 20.
+    /// </summary>
+    public static bool ModernStandby { get; } = ReadModernStandby();
+
+    private static bool ReadModernStandby()
+    {
+        var caps = new byte[128];
+        return GetPwrCapabilities(caps) && caps[20] != 0 && caps[5] == 0;
+    }
+
+    public const int WM_SYSCOMMAND = 0x0112;
+    public const int SC_MONITORPOWER = 0xF170;
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr SendMessage(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam);
 
     public const uint ES_CONTINUOUS = 0x80000000;
     public const uint ES_SYSTEM_REQUIRED = 0x00000001;
