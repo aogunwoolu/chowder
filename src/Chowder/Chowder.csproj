@@ -15,6 +15,14 @@
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
   </PropertyGroup>
 
+  <!-- Microsoft Store build: dotnet publish -p:StoreBuild=true, then packaging/store/make-msix.ps1. See StorePackage.cs.
+       It targets the Windows 10 SDK for the startup task API; the GitHub build stays without it, which keeps it small. -->
+  <PropertyGroup Condition="'$(StoreBuild)' == 'true'">
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <DefineConstants>$(DefineConstants);STORE</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <EmbeddedResource Include="Assets\*.ico" />
   </ItemGroup>

@@ -22,6 +22,13 @@ public partial class MainWindow : Window
         BatterySwitch.IsChecked = s.AllowOnBattery;
         StartupSwitch.IsChecked = s.StartWithWindows;
         UpdatesSwitch.IsChecked = s.CheckForUpdates;
+        // The Store keeps its copy up to date: hide the switch and the divider above it.
+        if (StorePackage.IsStoreBuild && UpdatesSwitch.Parent is System.Windows.Controls.Grid row && row.Parent is System.Windows.Controls.Panel list)
+        {
+            var i = list.Children.IndexOf(row);
+            row.Visibility = Visibility.Collapsed;
+            if (i > 0) list.Children[i - 1].Visibility = Visibility.Collapsed;
+        }
         Select(DelayBox, s.GraceSeconds, fallback: 1);
         Select(GuardBox, s.BatteryGuardPercent, fallback: 2);
 

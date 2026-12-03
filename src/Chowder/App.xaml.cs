@@ -90,7 +90,7 @@ public partial class App : Application
             return;
         }
 #endif
-        if (!e.Args.Contains("--background"))
+        if (!StorePackage.StartedAtSignIn(e.Args))
         {
             ShowWindow();
         }
@@ -145,7 +145,8 @@ public partial class App : Application
 
     private async System.Threading.Tasks.Task CheckForUpdateIfDue()
     {
-        if (!Settings.CheckForUpdates || DateTime.Now - Settings.LastUpdateCheck < TimeSpan.FromHours(20)) return;
+        // The Store keeps its copy up to date.
+        if (StorePackage.IsStoreBuild || !Settings.CheckForUpdates || DateTime.Now - Settings.LastUpdateCheck < TimeSpan.FromHours(20)) return;
         // Buffet is keeping Chowder up to date, so there's nothing for Chowder to say about it.
         if (UpdateChecker.BuffetKeepsUpdated()) { Update = null; return; }
         Settings.LastUpdateCheck = DateTime.Now;
