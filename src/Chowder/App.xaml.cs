@@ -52,6 +52,10 @@ public partial class App : Application
         var quitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, QuitEventName);
         new Thread(() => { if (quitEvent.WaitOne()) Dispatcher.BeginInvoke(Quit); }) { IsBackground = true }.Start();
 
+        // If Chowder crashes, hand the lid back first: otherwise closing it would never sleep the laptop again.
+        AppDomain.CurrentDomain.UnhandledException += (_, args) => OnCrash(args.ExceptionObject);
+        DispatcherUnhandledException += (_, args) => OnCrash(args.Exception);
+
         Settings = Settings.Load();
         LidAction.Apply(Settings);
         StartupEntry.Set(Settings.StartWithWindows);
@@ -235,6 +239,15 @@ public partial class App : Application
         if (_tray is not null) { _tray.Visible = false; _tray.Dispose(); }
         _instanceMutex?.Dispose();
         base.OnExit(e);
+    }
+
+    private static int _crashed;
+
+    private void OnCrash(object error)
+    {
+        if (Interlocked.Exchange(ref _crashed, 1) == 1) return;
+        LidAction.Restore();
+        try { Watcher?.Log($"Chowder stopped after an error. Closing the lid will sleep the laptop again. {error}"); } catch { }
     }
 
     private static string Truncate(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";

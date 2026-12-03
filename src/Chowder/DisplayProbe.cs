@@ -15,22 +15,22 @@ public static class DisplayProbe
     private const uint TechDisplayPortEmbedded = 11;
     private const uint TechUdiEmbedded = 13;
 
-    public static IReadOnlyList<DisplayInfo> GetActive()
+    /// <summary>The active displays, or null if Windows couldn't say (mid-change); that is not "no displays".</summary>
+    public static IReadOnlyList<DisplayInfo>? GetActive()
     {
-        var result = new List<DisplayInfo>();
-
         // The topology can change between the size query and the real query, so retry a couple of times.
         for (var attempt = 0; attempt < 3; attempt++)
         {
             if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, out var pathCount, out var modeCount) != 0)
-                return result;
+                return null;
 
             var paths = new DISPLAYCONFIG_PATH_INFO[pathCount];
             var modes = new DISPLAYCONFIG_MODE_INFO[modeCount];
             var status = QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, ref pathCount, paths, ref modeCount, modes, IntPtr.Zero);
             if (status == ERROR_INSUFFICIENT_BUFFER) continue;
-            if (status != 0) return result;
+            if (status != 0) return null;
 
+            var result = new List<DisplayInfo>();
             var seen = new HashSet<(uint, int, uint)>();
             for (var i = 0; i < pathCount; i++)
             {
@@ -42,7 +42,7 @@ public static class DisplayProbe
             }
             return result;
         }
-        return result;
+        return null;
     }
 
     private static string FriendlyName(DISPLAYCONFIG_PATH_TARGET_INFO target)

@@ -49,9 +49,9 @@ public static class WakeDevices
             p.WaitForExit(15000);
             return p.ExitCode == 0;
         }
-        catch (Win32Exception)
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException)
         {
-            return false; // The permission prompt was cancelled.
+            return false; // The permission prompt was cancelled, or powercfg didn't finish in time.
         }
     });
 

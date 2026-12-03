@@ -65,6 +65,9 @@ public partial class MainWindow : Window
         if (w.KeepAwakeActive)
         {
             SetText(KeepAwakeHint, $"{Status.KeepAwakeText(w)}. Pick Off to stop early.");
+            // Started from the tray or the laptop's menu: show the real choice, so picking Off is a change.
+            var tag = w.KeepAwakeDuration is { } d ? (int)d.TotalMinutes : -1;
+            if (TagOf(KeepAwakeBox) != tag) Select(KeepAwakeBox, tag, fallback: 0);
         }
         else
         {

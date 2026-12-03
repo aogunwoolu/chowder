@@ -61,6 +61,9 @@ public sealed class Watcher : IDisposable
     public DateTime? KeepAwakeUntil { get; private set; }
     public bool KeepAwakeActive => KeepAwakeUntil is { } until && until > DateTime.Now;
 
+    /// <summary>The length picked when keep awake started; null for "until stopped".</summary>
+    public TimeSpan? KeepAwakeDuration { get; private set; }
+
     /// <summary>Seconds left before sleeping, or null when no countdown is running.</summary>
     public int? SecondsUntilSleep =>
         _closedWithoutDisplaySince is { } since
@@ -81,7 +84,7 @@ public sealed class Watcher : IDisposable
         var lidGuid = Native.GUID_LIDSWITCH_STATE_CHANGE;
         _lidNotification = Native.RegisterPowerSettingNotification(_messageWindow.Handle, ref lidGuid, 0);
 
-        Displays = DisplayProbe.GetActive();
+        Displays = DisplayProbe.GetActive() ?? Array.Empty<DisplayInfo>();
 
         // Polling backs up the notifications; some docks change displays without a clean broadcast.
         _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
@@ -95,6 +98,7 @@ public sealed class Watcher : IDisposable
     public void StartKeepAwake(TimeSpan? duration)
     {
         KeepAwakeUntil = duration is { } d ? DateTime.Now + d : DateTime.MaxValue;
+        KeepAwakeDuration = duration;
         Native.SetThreadExecutionState(Native.ES_CONTINUOUS | Native.ES_SYSTEM_REQUIRED);
         Log(duration is { } t
             ? $"Keeping awake until {KeepAwakeUntil:HH:mm}."
@@ -229,7 +233,8 @@ public sealed class Watcher : IDisposable
 
     private void RefreshDisplays(bool log)
     {
-        var now = DisplayProbe.GetActive();
+        // Windows sometimes can't answer mid-change. Keep what we knew rather than count it as "unplugged".
+        if (DisplayProbe.GetActive() is not { } now) return;
         if (log)
         {
             var before = ExternalDisplays.Select(d => d.Name).ToList();
@@ -249,10 +254,10 @@ public sealed class Watcher : IDisposable
         Log(reason);
         Changed?.Invoke();
 
-        // SetSuspendState only returns once the laptop wakes up again.
-        await Task.Run(() => Native.SetSuspendState(false, false, false));
+        // SetSuspendState only returns once the laptop wakes up again, or straight away if Windows refuses.
+        var slept = await Task.Run(() => Native.SetSuspendState(false, false, false));
 
-        Log("Woke up.");
+        Log(slept ? "Woke up." : $"Windows wouldn't sleep (error {Marshal.GetLastWin32Error()}).");
         _sleeping = false;
         _batteryWarned = false;
         Evaluate();
