@@ -1,16 +1,30 @@
-<img src="docs/icon.png" width="72" alt="Chowder icon, a white scallop shell on a black tile">
-
-# Chowder
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/banner-dark.png">
+  <img src="docs/readme/banner-light.png" alt="Chowder. Clamshell mode for Windows laptops. Beside the name, Chowder's window: settings on the left and a closed 3D laptop on a dotted canvas on the right.">
+</picture>
 
 Clamshell mode for Windows laptops, the way a MacBook does it. (Clamshell, clam chowder.)
 
 Close the lid while a monitor is plugged in and the laptop keeps running on the monitor. Unplug the last monitor, or close the lid with nothing connected, and it goes to sleep a few seconds later.
 
+**[Download for Windows](https://github.com/aogunwoolu/chowder/releases/latest)** &emsp; [What it does](#what-it-does) &emsp; [Light on resources](#light-on-resources) &emsp; [How it works](#how-it-works) &emsp; [Known limits](#known-limits)
+
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/laptop-dark.gif">
+  <img src="docs/readme/laptop-light.gif" alt="Chowder's 3D laptop turning slowly as its lid closes and opens again, drawn in white lines on a dotted canvas.">
+</picture>
+<sub>The laptop in Chowder's window opens and closes with your real lid. These frames were drawn by Chowder's own code.</sub>
+
 Windows can only do half of this on its own. Its "When I close the lid" setting is either *Sleep*, which ends your session when you shut the lid at your desk, or *Do nothing*, which leaves the laptop running in your bag. Chowder sets it to *Do nothing* and makes the sleep decision itself, based on whether anything is still connected.
 
-<img src="docs/screenshot.png" width="760" alt="Chowder's window: settings on the left, a black-and-white 3D laptop on a dotted canvas on the right, shown closed">
-
 ## What it does
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/window-dark.png">
+  <img src="docs/readme/window-light.png" alt="Chowder's window: clamshell mode switched on, the lid closed and plugged in with two displays, sleep delay, battery and startup settings, and the 3D laptop shown closed.">
+</picture>
 
 - Keeps the laptop awake with the lid closed while at least one external display is active.
 - Sleeps it once the lid is closed and no external display is left, after a short delay (5 s to 1 min, default 10 s). The delay gives you time to close the lid and then plug in the dock.
@@ -23,6 +37,8 @@ Windows can only do half of this on its own. Its "When I close the lid" setting 
 - Keeps a short history of what happened and a full log at `%APPDATA%\Chowder\chowder.log`.
 
 When you quit Chowder it sets the lid action back to *Sleep*, so the laptop never ends up in a state where closing the lid does nothing and nobody is watching.
+
+<br>
 
 ## Light on resources
 
@@ -86,6 +102,10 @@ Debug builds read a few environment variables for checking the UI without touchi
 
 - If Chowder crashes instead of quitting, the lid action stays on *Do nothing* until it starts again. Windows' normal idle sleep timer still applies.
 - Some laptops report the lid state late or not at all. Chowder shows "Checking" in that case and won't sleep the machine on its own.
+
+## The family
+
+Chowder is one of three small Windows apps made the same way. [Brisket](https://github.com/aogunwoolu/brisket) keeps everything you copy. [Toastie](https://github.com/aogunwoolu/toastie) captures and records your screen. They share one look: ink on paper, hairline borders, a dotted canvas and plain words.
 
 ## Licence
 
