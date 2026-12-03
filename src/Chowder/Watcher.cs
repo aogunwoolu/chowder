@@ -31,6 +31,13 @@ public sealed class Watcher : IDisposable
     private DateTime? _closedWithoutDisplaySince;
     private bool _sleeping;
     private bool _batteryWarned;
+    private bool? _tookOver;
+
+    /// <summary>
+    /// True when a setting or the power source changed with the lid already closed, so that Windows would now sleep
+    /// the laptop. Windows only reads its lid setting when the lid closes, so Chowder does the sleeping itself.
+    /// </summary>
+    public bool HandedBack { get; private set; }
 
     public LidState Lid { get; private set; } = LidState.Unknown;
     public IReadOnlyList<DisplayInfo> Displays { get; private set; } = Array.Empty<DisplayInfo>();
@@ -146,7 +153,7 @@ public sealed class Watcher : IDisposable
 
     // The decision, made once a second and on every lid or display change
 
-    private void Evaluate()
+    public void Evaluate()
     {
         if (_sleeping) return;
         RefreshDisplays(log: true);
@@ -156,7 +163,24 @@ public sealed class Watcher : IDisposable
 
         if (CheckBattery()) return;
 
-        var shouldCount = _settings.Enabled && !KeepAwakeActive && Lid == LidState.Closed && ExternalCount == 0;
+        // Mirrors LidAction.Apply for the current power source: would closing the lid now leave the laptop awake?
+        var takeOver = (_settings.Enabled || KeepAwakeActive) && (!OnBattery || _settings.AllowOnBattery || KeepAwakeActive);
+        if (Lid != LidState.Closed || takeOver)
+        {
+            HandedBack = false;
+        }
+        else if (_tookOver == true && !HandedBack)
+        {
+            // Only on a change, never at start-up: Windows leaves a laptop awake that started with the lid closed.
+            HandedBack = true;
+            Log(!_settings.Enabled ? "Clamshell mode turned off with the lid closed."
+                : !KeepAwakeActive && OnBattery && !_settings.AllowOnBattery ? "On battery with the lid closed, and battery use is off."
+                : "Keep awake ended with the lid closed.");
+        }
+        _tookOver = takeOver;
+
+        var shouldCount = Lid == LidState.Closed
+                          && (HandedBack || (_settings.Enabled && !KeepAwakeActive && ExternalCount == 0));
         if (!shouldCount)
         {
             _closedWithoutDisplaySince = null;
@@ -166,7 +190,9 @@ public sealed class Watcher : IDisposable
             _closedWithoutDisplaySince ??= DateTime.Now;
             if (SecondsUntilSleep == 0)
             {
-                SleepNow($"Went to sleep: lid closed with no display for {_settings.GraceSeconds} s.");
+                SleepNow(HandedBack
+                    ? "Went to sleep: lid closed, as Windows normally does."
+                    : $"Went to sleep: lid closed with no display for {_settings.GraceSeconds} s.");
                 return;
             }
         }
@@ -218,6 +244,7 @@ public sealed class Watcher : IDisposable
     {
         _sleeping = true;
         _closedWithoutDisplaySince = null;
+        HandedBack = false;
         if (KeepAwakeActive) StopKeepAwake("Stopped keeping awake to protect the battery.");
         Log(reason);
         Changed?.Invoke();

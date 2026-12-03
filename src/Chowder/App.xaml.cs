@@ -108,6 +108,7 @@ public partial class App : Application
         Settings.Save();
         LidAction.Apply(Settings, Watcher.KeepAwakeActive);
         Watcher.Log(enabled ? "Clamshell mode turned on." : "Clamshell mode turned off.");
+        Watcher.Evaluate();
         UpdateTray();
         SettingsChanged?.Invoke();
     }
@@ -117,6 +118,7 @@ public partial class App : Application
         Settings.Save();
         LidAction.Apply(Settings, Watcher.KeepAwakeActive);
         StartupEntry.Set(Settings.StartWithWindows);
+        Watcher.Evaluate();
         SettingsChanged?.Invoke();
     }
 
