@@ -63,6 +63,19 @@ internal static class Native
     /// </summary>
     public static bool ModernStandby { get; } = ReadModernStandby();
 
+    /// <summary>False on desktops and other PCs without a lid (LidPresent, byte 2 of SYSTEM_POWER_CAPABILITIES).</summary>
+    public static bool HasLid { get; } = ReadHasLid();
+
+    private static bool ReadHasLid()
+    {
+#if DEBUG
+        // Development aid: CHOWDER_PREVIEW_NOLID=1 shows what a desktop sees.
+        if (Environment.GetEnvironmentVariable("CHOWDER_PREVIEW_NOLID") == "1") return false;
+#endif
+        var caps = new byte[128];
+        return !GetPwrCapabilities(caps) || caps[2] != 0;
+    }
+
     private static bool ReadModernStandby()
     {
         var caps = new byte[128];

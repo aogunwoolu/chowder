@@ -31,9 +31,9 @@
                         <StackPanel Margin="0,0,16,0">
                             <TextBlock Style="{StaticResource RowTitle}" Text="Clamshell mode" />
                             <TextBlock Style="{StaticResource RowHint}"
-                                       Text="Keep working on your monitors with the lid closed. When the last one is unplugged, the laptop goes to sleep." />
+                                       Text="Keep working on your monitors with the lid closed. When the last one is unplugged, the laptop goes to sleep. While this is on, Chowder sets what Windows does when you close the lid to Do nothing. Your own setting comes back when you turn this off or quit." />
                         </StackPanel>
-                        <CheckBox x:Name="EnabledSwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                        <local:SwitchBox x:Name="EnabledSwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
                                   AutomationProperties.Name="Clamshell mode" Click="EnabledSwitch_Click" />
                     </Grid>
                     <Rectangle Style="{StaticResource Divider}" />
@@ -45,7 +45,7 @@
                         <StackPanel Margin="0,0,16,0">
                             <TextBlock Style="{StaticResource RowTitle}" Text="Keep awake" />
                             <TextBlock x:Name="KeepAwakeHint" Style="{StaticResource RowHint}"
-                                       Text="Stay on with the lid closed even with nothing connected, for downloads or calls." />
+                                       Text="Stay on with the lid closed even with nothing connected, for downloads or calls. Don't put the laptop in a bag while this is on." />
                         </StackPanel>
                         <ComboBox x:Name="KeepAwakeBox" Grid.Column="1" Width="118" VerticalAlignment="Center"
                                   AutomationProperties.Name="Keep awake" SelectionChanged="KeepAwakeBox_SelectionChanged">
@@ -119,7 +119,7 @@
                                 <TextBlock Style="{StaticResource RowTitle}" Text="Allow on battery" />
                                 <TextBlock Style="{StaticResource RowHint}" Text="When this is off, closing the lid on battery sleeps the laptop even with a monitor connected." />
                             </StackPanel>
-                            <CheckBox x:Name="BatterySwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                            <local:SwitchBox x:Name="BatterySwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
                                       AutomationProperties.Name="Allow on battery" Click="SettingSwitch_Click" />
                         </Grid>
                         <Rectangle Style="{StaticResource Divider}" />
@@ -151,7 +151,7 @@
                                 <TextBlock Style="{StaticResource RowTitle}" Text="Check for updates" />
                                 <TextBlock Style="{StaticResource RowHint}" Text="Once a day, ask GitHub if there's a newer version. Nothing else is sent." />
                             </StackPanel>
-                            <CheckBox x:Name="UpdatesSwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                            <local:SwitchBox x:Name="UpdatesSwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
                                       AutomationProperties.Name="Check for updates" Click="SettingSwitch_Click" />
                         </Grid>
                         <Rectangle Style="{StaticResource Divider}" />
@@ -161,14 +161,14 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource RowTitle}" Text="Start with Windows" />
-                            <CheckBox x:Name="StartupSwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                            <local:SwitchBox x:Name="StartupSwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
                                       AutomationProperties.Name="Start with Windows" Click="SettingSwitch_Click" />
                         </Grid>
                     </StackPanel>
                 </Border>
 
-                <TextBlock Style="{StaticResource SectionLabel}" Text="Wake from sleep" />
-                <Border Style="{StaticResource Group}">
+                <TextBlock x:Name="WakeLabel" Style="{StaticResource SectionLabel}" Text="Wake from sleep" />
+                <Border x:Name="WakeGroup" Style="{StaticResource Group}">
                     <StackPanel>
                         <TextBlock Margin="16,12,16,4" Style="{StaticResource RowHint}"
                                    Text="Let a keyboard or mouse on your dock wake the laptop, like a Mac in clamshell mode. Windows asks for permission each time you change one." />
@@ -184,7 +184,7 @@
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Style="{StaticResource RowTitle}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" Margin="0,0,16,0" />
-                                            <CheckBox Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                                            <local:SwitchBox Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
                                                       IsChecked="{Binding CanWake, Mode=OneWay}" Tag="{Binding}"
                                                       AutomationProperties.Name="{Binding Name}" Click="WakeSwitch_Click" />
                                         </Grid>

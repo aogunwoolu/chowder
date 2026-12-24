@@ -14,6 +14,9 @@ public static class Status
         if (w.KeepAwakeActive)
             return ("Staying awake", $"{KeepAwakeText(w)}, even with the lid closed and nothing connected.");
 
+        if (!Native.HasLid)
+            return ("This PC has no lid", "Clamshell mode is for laptops, so it stays off here. Keep awake still works.");
+
         if (w.HandedBack)
             return ($"{(w.HandBackHibernates ? "Hibernating" : "Sleeping")} in {w.SecondsUntilSleep ?? s.GraceSeconds} s",
                 !s.Enabled ? "Clamshell mode is off, so the closed lid does what Windows is set to do. Turn it back on to stay awake."
@@ -21,7 +24,7 @@ public static class Status
                 : "The lid is closed and Windows is set to act on it.");
 
         if (!s.Enabled)
-            return ("Paused", "Closing the lid does what Windows is set to do, usually sleep.");
+            return ("Clamshell mode is off", "Closing the lid does what Windows is set to do, usually sleep. Turn clamshell mode on to keep working on your monitor.");
 
         if (w.Lid == LidState.Closed)
         {
@@ -51,6 +54,7 @@ public static class Status
     {
         if (w.KeepAwakeActive) return KeepAwakeText(w).ToLowerInvariant();
         if (w.HandedBack) return $"{(w.HandBackHibernates ? "hibernating" : "sleeping")} in {w.SecondsUntilSleep ?? s.GraceSeconds} s";
+        if (!Native.HasLid) return "no lid on this PC";
         if (!s.Enabled) return "paused";
         var displays = Watcher.Plural(w.ExternalCount, "display");
         return w.Lid switch

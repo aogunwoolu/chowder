@@ -38,7 +38,10 @@ public partial class MainWindow : Window
 
         _app.Watcher.Changed += Refresh;
         _app.SettingsChanged += Refresh;
-        Loaded += async (_, _) => await LoadWakeDevices();
+        EnabledSwitch.IsEnabled = Native.HasLid;
+        // Changing what wakes the laptop needs administrator permission, which Store apps can't ask for.
+        if (StorePackage.IsStoreBuild) WakeLabel.Visibility = WakeGroup.Visibility = Visibility.Collapsed;
+        else Loaded += async (_, _) => await LoadWakeDevices();
         _syncing = false;
         Refresh();
     }
@@ -78,7 +81,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            SetText(KeepAwakeHint, "Stay on with the lid closed even with nothing connected, for downloads or calls.");
+            SetText(KeepAwakeHint, "Stay on with the lid closed even with nothing connected, for downloads or calls. Don't put the laptop in a bag while this is on.");
             if (KeepAwakeBox.SelectedIndex != 0) KeepAwakeBox.SelectedIndex = 0;
         }
 

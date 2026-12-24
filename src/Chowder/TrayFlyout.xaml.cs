@@ -24,6 +24,7 @@ public partial class TrayFlyout : Window
         WindowStartupLocation = WindowStartupLocation.Manual;
         Left = -10000; Top = -10000;
         Laptop.Scale = 1.75;
+        EnabledSwitch.IsEnabled = Native.HasLid;
         Laptop.SetLidOpen(_app.Watcher.Lid != LidState.Closed);
         _app.Watcher.Changed += Refresh;
         _app.SettingsChanged += Refresh;

@@ -10,10 +10,11 @@ namespace Chowder;
 
 public sealed class Settings
 {
-    public bool Enabled { get; set; } = true;
+    /// <summary>Clamshell mode. It changes a Windows setting, so the Store build waits for you to turn it on.</summary>
+    public bool Enabled { get; set; } = !StorePackage.IsStoreBuild;
     public int GraceSeconds { get; set; } = 10;
     public bool AllowOnBattery { get; set; } = true;
-    public bool StartWithWindows { get; set; } = true;
+    public bool StartWithWindows { get; set; } = !StorePackage.IsStoreBuild;
 
     /// <summary>With the lid closed on battery, sleep at this charge level. 0 turns the guard off.</summary>
     public int BatteryGuardPercent { get; set; } = 10;
@@ -27,7 +28,7 @@ public sealed class Settings
     /// </summary>
     public Dictionary<string, uint[]> OriginalLid { get; set; } = new();
 
-    private static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Chowder");
+    private static string Folder => StorePackage.DataFolder(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Chowder"));
     private static string FilePath => Path.Combine(Folder, "settings.json");
     public static string LogPath => Path.Combine(Folder, "chowder.log");
 
@@ -82,7 +83,7 @@ public static class LidAction
         foreach (var key in settings.OriginalLid.Keys.ToList())
             if (Guid.TryParse(key, out var other) && other != scheme) PutBack(settings, other, active: false);
 
-        var takeOver = settings.Enabled || keepAwake;
+        var takeOver = Native.HasLid && (settings.Enabled || keepAwake);
         if (!takeOver)
         {
             PutBack(settings, scheme, active: true);

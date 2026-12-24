@@ -61,7 +61,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock Text="Clamshell mode" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" />
-            <CheckBox x:Name="EnabledSwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
+            <local:SwitchBox x:Name="EnabledSwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
                       AutomationProperties.Name="Clamshell mode" Click="EnabledSwitch_Click" />
         </Grid>
 

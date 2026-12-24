@@ -33,6 +33,10 @@ public static class WakeDevices
             .ToList();
     });
 
+#if STORE
+    // Store apps can't ask for administrator permission, so that build has no way to change a device.
+    public static Task<bool> SetAsync(string name, bool canWake) => Task.FromResult(false);
+#else
     /// <summary>Returns true if the change was made; false if it was refused or cancelled.</summary>
     public static Task<bool> SetAsync(string name, bool canWake) => Task.Run(() =>
     {
@@ -54,6 +58,7 @@ public static class WakeDevices
             return false; // The permission prompt was cancelled, or powercfg didn't finish in time.
         }
     });
+#endif
 
     private static IEnumerable<string> Query(string kind)
     {
