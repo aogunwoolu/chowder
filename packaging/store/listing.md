@@ -38,7 +38,7 @@ Chowder lives in the tray and costs next to nothing while it waits. When you tur
 
 **Search terms:** clamshell, lid, laptop, external monitor, sleep, dock, power
 
-**Screenshots:** `4-chowder.png` from the Discord post (2160x1440), plus `docs/readme/window-light.png` and `window-dark.png`.
+**Screenshots:** `screenshots/`, in order (3840x2160). Real windows with made-up content.
 
 ## Notes for certification
 
