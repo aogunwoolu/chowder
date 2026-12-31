@@ -11,7 +11,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyTitle>Chowder</AssemblyTitle>
     <Product>Chowder</Product>
-    <Version>0.3.1</Version>
+    <Version>0.4.0</Version>
     <!-- WPF's Fluent (Windows 11) theme is still flagged as experimental. -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
   </PropertyGroup>
