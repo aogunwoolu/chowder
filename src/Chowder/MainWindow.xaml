@@ -31,11 +31,15 @@
                         <StackPanel Margin="0,0,16,0">
                             <TextBlock Style="{StaticResource RowTitle}" Text="Clamshell mode" />
                             <TextBlock Style="{StaticResource RowHint}"
-                                       Text="Keep working on your monitors with the lid closed. When the last one is unplugged, the laptop goes to sleep. While this is on, Chowder sets what Windows does when you close the lid to Do nothing. Your own setting comes back when you turn this off or quit." />
+                                       Text="Keep working on your monitors with the lid closed. Unplug the last one and the laptop sleeps." />
                         </StackPanel>
                         <local:SwitchBox x:Name="EnabledSwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
                                   AutomationProperties.Name="Clamshell mode" Click="EnabledSwitch_Click" />
                     </Grid>
+                    <!-- Keep this next to the switch: the Store reviewer notes say it's here. -->
+                    <Rectangle Style="{StaticResource Divider}" />
+                    <TextBlock Margin="16,10,14,11" Style="{StaticResource RowHint}"
+                               Text="While this is on, Chowder sets what Windows does when you close the lid to Do nothing. Your own setting comes back when you turn it off or quit." />
                     <Rectangle Style="{StaticResource Divider}" />
                     <Grid Margin="16,12,14,12">
                         <Grid.ColumnDefinitions>
@@ -45,7 +49,7 @@
                         <StackPanel Margin="0,0,16,0">
                             <TextBlock Style="{StaticResource RowTitle}" Text="Keep awake" />
                             <TextBlock x:Name="KeepAwakeHint" Style="{StaticResource RowHint}"
-                                       Text="Stay on with the lid closed even with nothing connected, for downloads or calls. Don't put the laptop in a bag while this is on." />
+                                       Text="Stays on with nothing connected. Don't put it in a bag while this is on." />
                         </StackPanel>
                         <ComboBox x:Name="KeepAwakeBox" Grid.Column="1" Width="118" VerticalAlignment="Center"
                                   AutomationProperties.Name="Keep awake" SelectionChanged="KeepAwakeBox_SelectionChanged">
@@ -59,36 +63,6 @@
                   </StackPanel>
                 </Border>
 
-                <TextBlock Style="{StaticResource SectionLabel}" Text="Right now" />
-                <Border Style="{StaticResource Group}">
-                    <StackPanel>
-                        <Grid Margin="16,12">
-                            <TextBlock Style="{StaticResource RowTitle}" Text="Lid" />
-                            <TextBlock x:Name="LidValue" Style="{StaticResource RowValue}" />
-                        </Grid>
-                        <Rectangle Style="{StaticResource Divider}" />
-                        <Grid Margin="16,12">
-                            <TextBlock Style="{StaticResource RowTitle}" Text="Power" />
-                            <TextBlock x:Name="PowerValue" Style="{StaticResource RowValue}" />
-                        </Grid>
-                        <Rectangle Style="{StaticResource Divider}" />
-                        <Grid Margin="16,12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Style="{StaticResource RowTitle}" Text="Displays" VerticalAlignment="Top" />
-                            <ItemsControl x:Name="DisplayList" Grid.Column="1" Margin="16,0,0,0">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <TextBlock Style="{StaticResource RowValue}" Text="{Binding}" Margin="0,0,0,2" TextTrimming="CharacterEllipsis" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </Grid>
-                    </StackPanel>
-                </Border>
-
                 <TextBlock Style="{StaticResource SectionLabel}" Text="Settings" />
                 <Border Style="{StaticResource Group}">
                     <StackPanel>
@@ -99,7 +73,7 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel Margin="0,0,16,0">
                                 <TextBlock Style="{StaticResource RowTitle}" Text="Sleep delay" />
-                                <TextBlock Style="{StaticResource RowHint}" Text="How long to wait with the lid closed and no display before sleeping." />
+                                <TextBlock Style="{StaticResource RowHint}" Text="Wait this long after the last monitor goes." />
                             </StackPanel>
                             <ComboBox x:Name="DelayBox" Grid.Column="1" Width="96" VerticalAlignment="Center"
                                       AutomationProperties.Name="Sleep delay" SelectionChanged="DelayBox_SelectionChanged">
@@ -117,7 +91,7 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel Margin="0,0,16,0">
                                 <TextBlock Style="{StaticResource RowTitle}" Text="Allow on battery" />
-                                <TextBlock Style="{StaticResource RowHint}" Text="When this is off, closing the lid on battery sleeps the laptop even with a monitor connected." />
+                                <TextBlock Style="{StaticResource RowHint}" Text="When this is off, closing the lid on battery always sleeps." />
                             </StackPanel>
                             <local:SwitchBox x:Name="BatterySwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
                                       AutomationProperties.Name="Allow on battery" Click="SettingSwitch_Click" />
@@ -130,7 +104,7 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel Margin="0,0,16,0">
                                 <TextBlock Style="{StaticResource RowTitle}" Text="Battery guard" />
-                                <TextBlock Style="{StaticResource RowHint}" Text="With the lid closed on battery, warn first and then sleep at this level instead of running flat." />
+                                <TextBlock Style="{StaticResource RowHint}" Text="With the lid closed on battery, warn first, then sleep at this level." />
                             </StackPanel>
                             <ComboBox x:Name="GuardBox" Grid.Column="1" Width="96" VerticalAlignment="Center"
                                       AutomationProperties.Name="Battery guard" SelectionChanged="GuardBox_SelectionChanged">
@@ -245,8 +219,32 @@
                 </local:LaptopView.ContextMenu>
             </local:LaptopView>
 
-            <TextBlock x:Name="CanvasCaption" Margin="20,16,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"
-                       FontSize="13" Foreground="{DynamicResource Ink2}" IsHitTestVisible="False" />
+            <!-- What's true right now, beside the laptop it describes -->
+            <Grid Margin="20,16,20,0" VerticalAlignment="Top" IsHitTestVisible="False">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,32,0">
+                    <TextBlock Text="Lid" FontSize="12" Foreground="{DynamicResource Ink2}" />
+                    <TextBlock x:Name="LidValue" Margin="0,2,0,0" FontSize="14" Foreground="{DynamicResource Ink}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="0,0,32,0">
+                    <TextBlock Text="Power" FontSize="12" Foreground="{DynamicResource Ink2}" />
+                    <TextBlock x:Name="PowerValue" Margin="0,2,0,0" FontSize="14" Typography.NumeralAlignment="Tabular" Foreground="{DynamicResource Ink}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Displays" FontSize="12" Foreground="{DynamicResource Ink2}" />
+                    <ItemsControl x:Name="DisplayList" Margin="0,2,0,0" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" FontSize="14" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Ink}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Grid>
             <TextBlock Margin="20,0,0,16" HorizontalAlignment="Left" VerticalAlignment="Bottom" FontSize="12"
                        Foreground="{DynamicResource Ink3}" IsHitTestVisible="False"
                        Text="Drag to turn. Scroll to zoom. Double-click to reset. Right-click for options." />

@@ -65,13 +65,11 @@ public partial class TrayFlyout : Window
         var (headline, detail) = Status.Describe(w, s);
         Headline.Text = headline;
         Detail.Text = detail;
-        var shortText = Status.Short(w, s);
-        Caption.Text = shortText.Length > 0 ? char.ToUpper(shortText[0]) + shortText[1..] : shortText;
+        Caption.Text = Status.Drawing(w);
         if (EnabledSwitch.IsChecked != s.Enabled) EnabledSwitch.IsChecked = s.Enabled;
         Laptop.SetLidOpen(w.Lid != LidState.Closed);
 
         KeepAwakeLabel.Text = w.KeepAwakeActive ? "Stop keeping awake" : "Keep awake for 1 hour";
-        KeepAwakeNote.Text = w.KeepAwakeActive ? Status.KeepAwakeText(w) : "";
 
         if (_app.Update is { } u)
         {

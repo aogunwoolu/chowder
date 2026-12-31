@@ -12,7 +12,7 @@ public static class Status
         var names = w.ExternalDisplays.Select(d => d.Name).ToList();
 
         if (w.KeepAwakeActive)
-            return ("Staying awake", $"{KeepAwakeText(w)}, even with the lid closed and nothing connected.");
+            return (KeepAwakeText(w), "Even with the lid closed and nothing connected.");
 
         if (!Native.HasLid)
             return ("This PC has no lid", "Clamshell mode is for laptops, so it stays off here. Keep awake still works.");
@@ -65,6 +65,19 @@ public static class Status
         };
     }
 
+    /// <summary>What the laptop drawing shows: "Lid closed, 2 displays". Never repeats the headline's timer.</summary>
+    public static string Drawing(Watcher w)
+    {
+        if (!Native.HasLid) return "No lid on this PC";
+        var displays = w.ExternalCount == 0 ? "no displays" : Watcher.Plural(w.ExternalCount, "display");
+        return w.Lid switch
+        {
+            LidState.Closed => $"Lid closed, {displays}",
+            LidState.Open => $"Lid open, {displays}",
+            _ => "Checking the lid",
+        };
+    }
+
     /// <summary>"Awake until 17:40" or "Awake until you stop it".</summary>
     public static string KeepAwakeText(Watcher w) =>
         w.KeepAwakeUntil is { } until && until != DateTime.MaxValue
@@ -78,7 +91,7 @@ public static class Status
         return pct >= 0 && pct < 100 ? $"Plugged in, {pct}%" : "Plugged in";
     }
 
-    public static string Lid(Watcher w) => w.Lid switch
+    public static string Lid(Watcher w) => !Native.HasLid ? "None" : w.Lid switch
     {
         LidState.Closed => "Closed",
         LidState.Open => "Open",

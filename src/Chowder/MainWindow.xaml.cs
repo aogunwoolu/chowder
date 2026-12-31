@@ -57,8 +57,7 @@ public partial class MainWindow : Window
         SetText(Detail, detail);
         SetText(LidValue, Status.Lid(w));
         SetText(PowerValue, Status.Power(w));
-        var caption = Status.Short(w, s);
-        SetText(CanvasCaption, caption.Length > 0 ? char.ToUpper(caption[0]) + caption[1..] : caption);
+
 
         // Only rebuild the display list when it actually changes.
         var names = w.ExternalDisplays.Select(d => d.Name).ToList();
@@ -74,14 +73,14 @@ public partial class MainWindow : Window
         // Keep awake: show the time it ends, and reset the picker when it finishes.
         if (w.KeepAwakeActive)
         {
-            SetText(KeepAwakeHint, $"{Status.KeepAwakeText(w)}. Pick Off to stop early.");
+            SetText(KeepAwakeHint, "Pick Off to stop early.");
             // Started from the tray or the laptop's menu: show the real choice, so picking Off is a change.
             var tag = w.KeepAwakeDuration is { } d ? (int)d.TotalMinutes : -1;
             if (TagOf(KeepAwakeBox) != tag) Select(KeepAwakeBox, tag, fallback: 0);
         }
         else
         {
-            SetText(KeepAwakeHint, "Stay on with the lid closed even with nothing connected, for downloads or calls. Don't put the laptop in a bag while this is on.");
+            SetText(KeepAwakeHint, "Stays on with nothing connected. Don't put it in a bag while this is on.");
             if (KeepAwakeBox.SelectedIndex != 0) KeepAwakeBox.SelectedIndex = 0;
         }
 

@@ -68,10 +68,7 @@
         <Rectangle Height="1" Fill="{DynamicResource Line}" />
         <StackPanel Margin="0,5,0,6">
             <Button Style="{StaticResource MenuRow}" Click="KeepAwake_Click">
-                <Grid>
-                    <TextBlock x:Name="KeepAwakeLabel" Text="Keep awake for 1 hour" />
-                    <TextBlock x:Name="KeepAwakeNote" HorizontalAlignment="Right" FontSize="12" Foreground="{DynamicResource Ink3}" />
-                </Grid>
+                <TextBlock x:Name="KeepAwakeLabel" Text="Keep awake for 1 hour" />
             </Button>
             <Button x:Name="UpdateRow" Style="{StaticResource MenuRow}" Click="Update_Click" Visibility="Collapsed">
                 <TextBlock x:Name="UpdateLabel" />
@@ -82,7 +79,7 @@
             <Button Style="{StaticResource MenuRow}" Click="Quit_Click">
                 <Grid>
                     <TextBlock Text="Quit" />
-                    <TextBlock Text="Lid sleeps normally" HorizontalAlignment="Right" FontSize="12" Foreground="{DynamicResource Ink3}" />
+                    <TextBlock Text="Lid sleeps normally" HorizontalAlignment="Right" FontSize="12" Foreground="{DynamicResource Ink2}" />
                 </Grid>
             </Button>
         </StackPanel>

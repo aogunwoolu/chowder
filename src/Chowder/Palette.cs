@@ -29,7 +29,7 @@ public static class Palette
         Set(resources, "Line",    dark ? "#2C2C2C" : "#E2E2E2");
         Set(resources, "Ink",     dark ? "#F2F2F2" : "#111111");
         Set(resources, "Ink2",    dark ? "#A6A6A6" : "#5E5E5E");
-        Set(resources, "Ink3",    dark ? "#6E6E6E" : "#8C8C8C");
+        Set(resources, "Ink3",    dark ? "#8E8E8E" : "#6E6E6E");
         resources["DotCanvas"] = DotGrid(dark ? "#0D0D0D" : "#FAFAFA", dark ? "#2E2E2E" : "#D3D3D3");
         resources["CanvasFade"] = Fade(dark ? "#000000" : "#FAFAFA");
     }
