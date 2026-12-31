@@ -54,8 +54,8 @@ public partial class TrayFlyout : Window
         var x = _anchor.X / dpi.DpiScaleX - ActualWidth / 2;
         var y = _anchor.Y / dpi.DpiScaleY - ActualHeight - 12;
         const double margin = 12;
-        Left = Math.Clamp(x, work.Left + margin, work.Right - ActualWidth - margin);
-        Top = Math.Clamp(y, work.Top + margin, work.Bottom - ActualHeight - margin);
+        Left = Math.Max(work.Left + margin, Math.Min(x, work.Right - ActualWidth - margin));
+        Top = Math.Max(work.Top + margin, Math.Min(y, work.Bottom - ActualHeight - margin));
     }
 
     private void Refresh()

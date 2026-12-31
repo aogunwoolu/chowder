@@ -49,7 +49,7 @@
                         <StackPanel Margin="0,0,16,0">
                             <TextBlock Style="{StaticResource RowTitle}" Text="Keep awake" />
                             <TextBlock x:Name="KeepAwakeHint" Style="{StaticResource RowHint}"
-                                       Text="Stays on with nothing connected. Don't put it in a bag while this is on." />
+                                       Text="Stays on with nothing connected, so don't put it in a bag." />
                         </StackPanel>
                         <ComboBox x:Name="KeepAwakeBox" Grid.Column="1" Width="156" VerticalAlignment="Center"
                                   AutomationProperties.Name="Keep awake" SelectionChanged="KeepAwakeBox_SelectionChanged">

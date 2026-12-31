@@ -29,6 +29,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        FitToScreen.Start();
 
         _instanceMutex = new Mutex(true, InstanceMutexName, out var firstInstance);
         if (!firstInstance)

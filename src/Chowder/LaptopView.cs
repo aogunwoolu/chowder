@@ -28,6 +28,16 @@ public sealed class LaptopView : FrameworkElement
     private static readonly Pen Edge = Frozen(new Pen(Brushes.White, 1.4) { LineJoin = PenLineJoin.Round });
     private static readonly Pen Fine = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(190, 255, 255, 255)), 0.8));
 
+    // In high contrast the drawing uses the person's own colours.
+    private static (Brush Body, Pen Edge, Pen Fine) Colours() => SystemParameters.HighContrast
+        ? (SystemColors.WindowBrush, new Pen(SystemColors.WindowTextBrush, 2) { LineJoin = PenLineJoin.Round }, new Pen(SystemColors.WindowTextBrush, 1))
+        : (Body, Edge, Fine);
+
+    private void OnSystemColours(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(SystemParameters.HighContrast)) InvalidateVisual();
+    }
+
     private readonly record struct V3(double X, double Y, double Z)
     {
         public static V3 operator +(V3 a, V3 b) => new(a.X + b.X, a.Y + b.Y, a.Z + b.Z);
@@ -58,6 +68,8 @@ public sealed class LaptopView : FrameworkElement
     {
         Cursor = Cursors.SizeAll;
         ClipToBounds = true;
+        Loaded += (_, _) => SystemParameters.StaticPropertyChanged += OnSystemColours;
+        Unloaded += (_, _) => SystemParameters.StaticPropertyChanged -= OnSystemColours;
 #if DEBUG
         // Development aid: CHOWDER_PREVIEW_VIEW="yaw,pitch" sets the starting angle in Debug builds.
         if (Environment.GetEnvironmentVariable("CHOWDER_PREVIEW_VIEW")?.Split(',') is [var y, var p])
@@ -158,6 +170,7 @@ public sealed class LaptopView : FrameworkElement
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(size));
         if (size.Width < 10 || size.Height < 10) return;
 
+        var (body, edge, fine) = Colours();
         // Keep the model centred as the lid moves: a closed laptop is a flat slab, an open one is tall.
         var t = _lid / OpenAngle;
         var modelCentre = new V3(0, 0.02 + 0.55 * t, 1.1 - 0.4 * t);
@@ -197,12 +210,12 @@ public sealed class LaptopView : FrameworkElement
                     ctx.PolyLineTo(new[] { view.Project(world[face.B]), view.Project(world[face.C]), view.Project(world[face.D]) }, true, true);
                 }
                 g.Freeze();
-                dc.DrawGeometry(Body, Edge, g);
+                dc.DrawGeometry(body, edge, g);
 
                 if (f == part.DetailFace)
                 {
                     foreach (var (a, b) in part.Details)
-                        dc.DrawLine(Fine, view.Project(view.ToCamera(part.Place(a))), view.Project(view.ToCamera(part.Place(b))));
+                        dc.DrawLine(fine, view.Project(view.ToCamera(part.Place(a))), view.Project(view.ToCamera(part.Place(b))));
                 }
             }
         }

@@ -80,7 +80,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            SetText(KeepAwakeHint, "Stays on with nothing connected. Don't put it in a bag while this is on.");
+            SetText(KeepAwakeHint, "Stays on with nothing connected, so don't put it in a bag.");
             if (KeepAwakeBox.SelectedIndex != 0) KeepAwakeBox.SelectedIndex = 0;
         }
 
