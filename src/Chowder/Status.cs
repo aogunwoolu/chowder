@@ -81,8 +81,8 @@ public static class Status
     /// <summary>"Awake until 17:40" or "Awake until you stop it".</summary>
     public static string KeepAwakeText(Watcher w) =>
         w.KeepAwakeUntil is { } until && until != DateTime.MaxValue
-            ? $"Awake until {until:HH:mm}"
-            : "Awake until you stop it";
+            ? $"Awake until {until.ToLocalTime():HH:mm}"
+            : w.KeepAwakePluggedIn ? "Awake while plugged in" : "Awake until you stop it";
 
     public static string Power(Watcher w)
     {

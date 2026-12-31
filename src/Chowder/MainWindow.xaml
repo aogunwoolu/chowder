@@ -51,12 +51,13 @@
                             <TextBlock x:Name="KeepAwakeHint" Style="{StaticResource RowHint}"
                                        Text="Stays on with nothing connected. Don't put it in a bag while this is on." />
                         </StackPanel>
-                        <ComboBox x:Name="KeepAwakeBox" Grid.Column="1" Width="118" VerticalAlignment="Center"
+                        <ComboBox x:Name="KeepAwakeBox" Grid.Column="1" Width="156" VerticalAlignment="Center"
                                   AutomationProperties.Name="Keep awake" SelectionChanged="KeepAwakeBox_SelectionChanged">
                             <ComboBoxItem Content="Off" Tag="0" />
                             <ComboBoxItem Content="30 min" Tag="30" />
                             <ComboBoxItem Content="1 hour" Tag="60" />
                             <ComboBoxItem Content="2 hours" Tag="120" />
+                            <ComboBoxItem Content="While plugged in" Tag="-2" />
                             <ComboBoxItem Content="Until I stop" Tag="-1" />
                         </ComboBox>
                     </Grid>

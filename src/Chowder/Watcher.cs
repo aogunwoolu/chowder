@@ -35,6 +35,10 @@ public sealed class Watcher : IDisposable
     private bool _batteryWarned;
     private bool? _tookOver;
 
+    /// <summary>After asking Windows to sleep and still being here, wait before asking again. Without this a refusal repeats many times a second.</summary>
+    private DateTime _notBefore;
+    private static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(1);
+
     /// <summary>
     /// True when a setting or the power source changed with the lid already closed, so that Windows would now sleep
     /// the laptop. Windows only reads its lid setting when the lid closes, so Chowder does the sleeping itself.
@@ -64,7 +68,10 @@ public sealed class Watcher : IDisposable
 
     /// <summary>When the current keep-awake period ends; DateTime.MaxValue means "until stopped". Null when off.</summary>
     public DateTime? KeepAwakeUntil { get; private set; }
-    public bool KeepAwakeActive => KeepAwakeUntil is { } until && until > DateTime.Now;
+    public bool KeepAwakeActive => KeepAwakeUntil is { } until && until > DateTime.UtcNow;
+
+    /// <summary>Keep awake ends when the laptop is unplugged, so it can't be left running in a bag.</summary>
+    public bool KeepAwakePluggedIn { get; private set; }
 
     /// <summary>The length picked when keep awake started; null for "until stopped".</summary>
     public TimeSpan? KeepAwakeDuration { get; private set; }
@@ -72,7 +79,7 @@ public sealed class Watcher : IDisposable
     /// <summary>Seconds left before sleeping, or null when no countdown is running.</summary>
     public int? SecondsUntilSleep =>
         _closedWithoutDisplaySince is { } since
-            ? Math.Max(0, _settings.GraceSeconds - (int)(DateTime.Now - since).TotalSeconds)
+            ? Math.Max(0, _settings.GraceSeconds - (int)(DateTime.UtcNow - since).TotalSeconds)
             : null;
 
     public event Action? Changed;
@@ -105,14 +112,21 @@ public sealed class Watcher : IDisposable
     // Keep awake
 
     /// <param name="duration">How long, or null for "until stopped".</param>
-    public void StartKeepAwake(TimeSpan? duration)
+    /// <param name="whilePluggedIn">Stop by itself the moment the laptop is unplugged.</param>
+    public void StartKeepAwake(TimeSpan? duration, bool whilePluggedIn = false)
     {
-        KeepAwakeUntil = duration is { } d ? DateTime.Now + d : DateTime.MaxValue;
+        if (whilePluggedIn && OnBattery)
+        {
+            Notify?.Invoke("Plug in first", "Chowder keeps the laptop awake while it's plugged in, and it's on battery now.");
+            return;
+        }
+        KeepAwakePluggedIn = whilePluggedIn;
+        KeepAwakeUntil = duration is { } d ? DateTime.UtcNow + d : DateTime.MaxValue;
         KeepAwakeDuration = duration;
         Native.SetThreadExecutionState(Native.ES_CONTINUOUS | Native.ES_SYSTEM_REQUIRED);
         Log(duration is { } t
-            ? $"Keeping awake until {KeepAwakeUntil:HH:mm}."
-            : "Keeping awake until stopped.");
+            ? $"Keeping awake until {KeepAwakeUntil?.ToLocalTime():HH:mm}."
+            : whilePluggedIn ? "Keeping awake while plugged in." : "Keeping awake until stopped.");
         KeepAwakeChanged?.Invoke();
         Evaluate();
     }
@@ -121,6 +135,7 @@ public sealed class Watcher : IDisposable
     {
         if (KeepAwakeUntil is null) return;
         KeepAwakeUntil = null;
+        KeepAwakePluggedIn = false;
         Native.SetThreadExecutionState(Native.ES_CONTINUOUS);
         Log(reason);
         KeepAwakeChanged?.Invoke();
@@ -157,6 +172,7 @@ public sealed class Watcher : IDisposable
     {
         var first = Lid == LidState.Unknown;
         Lid = state;
+        _notBefore = default;
         RefreshDisplays(log: false);
         if (first) { Changed?.Invoke(); return; } // Windows reports the current state on registration.
 
@@ -181,8 +197,13 @@ public sealed class Watcher : IDisposable
         if (_sleeping) return;
         RefreshDisplays(log: true);
 
-        if (KeepAwakeUntil is { } until && until <= DateTime.Now)
+        if (KeepAwakeUntil is { } until && until <= DateTime.UtcNow)
             StopKeepAwake("Keep awake finished.");
+        else if (KeepAwakePluggedIn && OnBattery)
+        {
+            StopKeepAwake("Unplugged, so stopped keeping awake.");
+            Notify?.Invoke("Stopped keeping awake", "The laptop was unplugged.");
+        }
 
         if (CheckBattery()) return;
 
@@ -213,8 +234,8 @@ public sealed class Watcher : IDisposable
         }
         else
         {
-            _closedWithoutDisplaySince ??= DateTime.Now;
-            if (SecondsUntilSleep == 0)
+            _closedWithoutDisplaySince ??= DateTime.UtcNow;
+            if (SecondsUntilSleep == 0 && DateTime.UtcNow >= _notBefore)
             {
                 if (HandBackHibernates)
                     SleepNow("Hibernated: lid closed, as Windows is set to do.", hibernate: true);
@@ -243,6 +264,7 @@ public sealed class Watcher : IDisposable
 
         if (percent <= guard)
         {
+            if (DateTime.UtcNow < _notBefore) return false;
             SleepNow($"Went to sleep: battery at {percent}% with the lid closed.");
             return true;
         }
@@ -286,6 +308,7 @@ public sealed class Watcher : IDisposable
             // what sends them into standby. The call returns straight away, so there's no "woke up" to wait for.
             Native.SendMessage(_messageWindow.Handle, Native.WM_SYSCOMMAND, Native.SC_MONITORPOWER, 2);
             _sleeping = false;
+            _notBefore = DateTime.UtcNow + RetryAfter;
             return;
         }
 
@@ -297,6 +320,7 @@ public sealed class Watcher : IDisposable
         });
 
         Log(slept ? "Woke up." : $"Windows wouldn't {(hibernate ? "hibernate" : "sleep")} (error {error}).");
+        if (!slept) _notBefore = DateTime.UtcNow + RetryAfter;
         _sleeping = false;
         _batteryWarned = false;
         Evaluate();

@@ -75,7 +75,7 @@ public partial class MainWindow : Window
         {
             SetText(KeepAwakeHint, "Pick Off to stop early.");
             // Started from the tray or the laptop's menu: show the real choice, so picking Off is a change.
-            var tag = w.KeepAwakeDuration is { } d ? (int)d.TotalMinutes : -1;
+            var tag = w.KeepAwakeDuration is { } d ? (int)d.TotalMinutes : w.KeepAwakePluggedIn ? -2 : -1;
             if (TagOf(KeepAwakeBox) != tag) Select(KeepAwakeBox, tag, fallback: 0);
         }
         else
@@ -143,7 +143,8 @@ public partial class MainWindow : Window
         if (_syncing) return;
         var minutes = TagOf(KeepAwakeBox);
         if (minutes == 0) _app.Watcher.StopKeepAwake();
-        else _app.Watcher.StartKeepAwake(minutes < 0 ? null : TimeSpan.FromMinutes(minutes));
+        else _app.Watcher.StartKeepAwake(minutes < 0 ? null : TimeSpan.FromMinutes(minutes), whilePluggedIn: minutes == -2);
+        Refresh(); // it may have refused, on battery
     }
 
     private async System.Threading.Tasks.Task LoadWakeDevices()
